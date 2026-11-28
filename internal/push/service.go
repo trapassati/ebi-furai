@@ -256,8 +256,113 @@ func (s *Service) tick(ctx context.Context, now time.Time) {
 			slog.Error("digest", "user", u.UserID, "err", err)
 		} else if res.Sent+res.Failed > 0 {
 			slog.Info("digest sent", "user", u.UserID, "slot", hhmm, "unread", res.Unread, "sent", res.Sent, "failed", res.Failed)
+			// The digest told about everything waiting: the alert starts
+			// counting again and waits its gap.
+			if u.Settings.ThresholdEnabled {
+				s.store.MarkAlerted(u.UserID, now.Unix())
+				u.Settings.ThresholdLast = now.Unix()
+			}
 		}
 	}
+	for _, u := range users {
+		if u.Settings.ThresholdEnabled {
+			s.checkThreshold(ctx, u, now)
+		}
+	}
+}
+
+// digestSoon is how close a digest must be for the alert to leave the
+// news to it, instead of sending two notifications in a row.
+const digestSoon = 30 * time.Minute
+
+// AlertDue reports whether the alert may go out now, apart from the count:
+// the gap since the last one has passed, it is not quiet time and no digest
+// is coming within digestSoon.
+func AlertDue(st *store.NotifySettings, now time.Time) bool {
+	gap := time.Duration(max(st.ThresholdGap, 1)) * time.Hour
+	if st.ThresholdLast > 0 && now.Sub(time.Unix(st.ThresholdLast, 0)) < gap {
+		return false
+	}
+	hhmm := now.Format("15:04")
+	if st.QuietEnabled && InQuiet(hhmm, st.QuietStart, st.QuietEnd) {
+		return false
+	}
+	if st.Enabled {
+		cur := now.Hour()*60 + now.Minute()
+		for _, t := range st.Times {
+			m, ok := ParseHHMM(t)
+			if !ok || (st.QuietEnabled && InQuiet(t, st.QuietStart, st.QuietEnd)) {
+				continue
+			}
+			if d := (m - cur + 24*60) % (24 * 60); d > 0 && time.Duration(d)*time.Minute <= digestSoon {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// checkThreshold sends the alert when enough new articles are waiting.
+func (s *Service) checkThreshold(ctx context.Context, u store.DigestUser, now time.Time) {
+	st := u.Settings
+	if !AlertDue(st, now) {
+		return
+	}
+	n, err := s.store.NewArticlesCount(u.UserID, st.NewAfter)
+	if err != nil {
+		slog.Error("new articles", "user", u.UserID, "err", err)
+		return
+	}
+	if n < max(st.Threshold, 1) {
+		return
+	}
+	p, err := s.alert(u.UserID, st.NewAfter, n)
+	if err != nil {
+		slog.Error("alert", "user", u.UserID, "err", err)
+		return
+	}
+	// Marked first: a failing device must not get it every minute.
+	if err := s.store.MarkAlerted(u.UserID, now.Unix()); err != nil {
+		slog.Error("mark alerted", "err", err)
+		return
+	}
+	body, _ := json.Marshal(p)
+	sctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	sent, failed, err := s.send(sctx, u.UserID, body, "digest", 6*time.Hour)
+	cancel()
+	if err != nil {
+		slog.Error("alert", "user", u.UserID, "err", err)
+		return
+	}
+	slog.Info("new articles alert sent", "user", u.UserID, "new", n, "sent", sent, "failed", failed)
+}
+
+// alert builds the notification for n new articles. The badge is the
+// whole unread count, like the digest's; the tag is the digest's too, so
+// one notification replaces the other.
+func (s *Service) alert(userID, afterID int64, n int) (payload, error) {
+	lang := s.store.UserLang(userID)
+	body := i18n.T(lang, fmt.Sprintf("%d new articles since you last opened the app", n))
+	top, err := s.store.TopNewFeeds(userID, afterID, 4)
+	if err != nil {
+		return payload{}, err
+	}
+	if len(top) > 0 {
+		parts := []string{}
+		for i, f := range top {
+			if i == 3 {
+				parts = append(parts, i18n.T(lang, "and more"))
+				break
+			}
+			parts = append(parts, fmt.Sprintf("%s (%d)", f.Title, f.Unread))
+		}
+		body += "\n" + strings.Join(parts, ", ")
+	}
+	unread, err := s.store.UnreadCount(userID)
+	if err != nil {
+		return payload{}, err
+	}
+	return payload{Title: s.cfg.AppName, Body: body, Badge: unread, URL: "/#/list/unread", Tag: "digest"}, nil
 }
 
 // ---- schedule helpers ----

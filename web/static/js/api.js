@@ -53,7 +53,7 @@ async function request(method, path, body, opts) {
 
   let res;
   try {
-    res = await fetch(path, { method, headers, body: payload, credentials: 'same-origin', signal: ctrl.signal });
+    res = await fetch(path, { method, headers, body: payload, credentials: 'same-origin', signal: ctrl.signal, keepalive: !!opts.keepalive });
   } catch (e) {
     if (opts.signal && opts.signal.aborted) throw e;
     throw new ApiError(0, t('Connection unavailable'));
@@ -71,7 +71,8 @@ async function request(method, path, body, opts) {
   return data;
 }
 
-// api(method, path, body, {signal, timeout, raw}) - raw skips the offline hooks.
+// api(method, path, body, {signal, timeout, raw, keepalive}) - raw skips the
+// offline hooks; keepalive lets the request finish when the app is closed.
 export async function api(method, path, body, opts = {}) {
   const useHooks = hooks && !opts.raw;
   if (useHooks && hooks.intercept) {

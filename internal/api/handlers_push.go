@@ -11,7 +11,11 @@ import (
 	"github.com/trapassati/ebi-furai/internal/store"
 )
 
-const maxDigestTimes = 8
+const (
+	maxDigestTimes = 8
+	minThreshold   = 5
+	maxThreshold   = 500
+)
 
 func (s *Server) handlePushInfo(w http.ResponseWriter, r *http.Request) {
 	uid := userID(r)
@@ -68,6 +72,21 @@ func (s *Server) handlePushSettings(w http.ResponseWriter, r *http.Request) {
 	_, ok2 := push.ParseHHMM(req.QuietEnd)
 	if !ok1 || !ok2 {
 		writeError(w, http.StatusBadRequest, "invalid quiet hours")
+		return
+	}
+	// An app from before the alert sends no values for it: the defaults.
+	if req.Threshold == 0 {
+		req.Threshold = 25
+	}
+	if req.ThresholdGap == 0 {
+		req.ThresholdGap = 3
+	}
+	if req.Threshold < minThreshold || req.Threshold > maxThreshold {
+		writeError(w, http.StatusBadRequest, "the number of articles must be between 5 and 500")
+		return
+	}
+	if req.ThresholdGap < 1 || req.ThresholdGap > 24 {
+		writeError(w, http.StatusBadRequest, "the hours between two alerts must be between 1 and 24")
 		return
 	}
 	if err := s.store.SaveNotifySettings(userID(r), &req); err != nil {
@@ -150,4 +169,14 @@ func (s *Server) handlePushTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// handlePushSeen is called by the app when it is opened or left: the
+// alert for new articles counts from here.
+func (s *Server) handlePushSeen(w http.ResponseWriter, r *http.Request) {
+	if err := s.store.MarkSeen(userID(r)); err != nil {
+		serverError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
