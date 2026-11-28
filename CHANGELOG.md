@@ -2,6 +2,17 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.12.0
+
+- **Alert when new articles pile up**: in Settings › Notifications, a notification when a chosen number of articles
+  (10 to 200) arrived since you last opened the app, at most once every 1 to 24 hours (3 by default). It keeps quiet
+  in the quiet hours and when a summary is due within half an hour, and a summary starts the count again. Off by
+  default.
+- **Quiet hours** have a box of their own and apply to the summary and the new alert alike.
+- **Sound effects are louder**: at "High" they now play near full level (they were about 14 dB lower, the
+  "everything read" swoosh about 24 dB), with a limiter so that two sounds together do not distort. The error thumps
+  are a little higher, so that the phone's speaker plays them.
+
 ## 1.11.2
 
 - **Everything in Settings opens as a page**: Connected devices, Two-step verification, Feed health, Keyword

@@ -441,6 +441,17 @@ function parseHash() {
   return r;
 }
 
+// The alert for new articles counts those that arrived after the app was
+// last open: the server is told when it opens and when it is left (at most
+// once a minute, except on leaving). Not queued offline: an old "seen" is
+// worth nothing.
+let seenAt = 0;
+function markSeen(force) {
+  if (!state.me || (!force && Date.now() - seenAt < 60 * 1000)) return;
+  seenAt = Date.now();
+  post('/api/push/seen', undefined, { raw: true, keepalive: true, timeout: 10000 }).catch(() => {});
+}
+
 async function start(me) {
   // Signed in again as someone else (the session had expired): the app
   // starts afresh, with nothing of the other account on screen.
@@ -452,6 +463,7 @@ async function start(me) {
   document.title = me.app_name;
   hideLogin();
   document.getElementById('app').classList.remove('hidden');
+  markSeen(true);
 
   if (!panes.sources) {
     panes.sources = document.getElementById('pane-sources');
@@ -549,6 +561,7 @@ async function init() {
   });
 
   document.addEventListener('visibilitychange', () => {
+    markSeen(document.visibilityState === 'hidden');
     if (document.visibilityState !== 'visible' || !state.me) return;
     reloadSources();
     checkForUpdate();

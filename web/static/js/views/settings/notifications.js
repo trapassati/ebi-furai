@@ -1,4 +1,5 @@
-// Notifications: this device, the summary of unread articles and its times.
+// Notifications: this device, the summary of unread articles and its times,
+// the alert when new articles pile up, the quiet hours.
 
 import { locale, t } from '../../i18n.js';
 import { del, post, put } from '../../api.js';
@@ -83,16 +84,46 @@ export function notifyControls() {
         h('div', {}, h('div', { class: 'text-[1rem]', text: t('Unread summary') }),
           h('div', { class: 'text-[0.75rem] text-muted', text: t('At the chosen times, if there are articles to read') })),
         enabled));
-    if (st.enabled) {
-      sched.append(h('div', {}, chips));
-      sched.append(h('div', { class: 'switch-row' }, h('span', { class: 'text-[1rem]', text: t('Quiet hours') }), quiet));
-      if (st.quiet_enabled) {
-        sched.append(h('div', { class: 'flex items-center gap-3 py-3' },
-          h('span', { class: 'text-muted text-[0.875rem]', text: t('From') }), qStart,
-          h('span', { class: 'text-muted text-[0.875rem]', text: 'alle' }), qEnd));
-      }
-    }
+    if (st.enabled) sched.append(h('div', {}, chips));
     box.append(sched);
+
+    // Alert when new articles pile up (shared by all devices of the user)
+    const pile = toggleSwitch(st.threshold_enabled);
+    pile.addEventListener('change', () => { st.threshold_enabled = pile.checked; save(); render(); });
+    const counts = [...new Set([10, 15, 25, 50, 75, 100, 150, 200, st.threshold])].sort((a, b) => a - b);
+    const count = picker({ title: t('New articles'), value: st.threshold, options: counts.map((n) => ({ value: n, label: String(n) })) });
+    count.addEventListener('change', () => { st.threshold = Number(count.value); save(); render(); });
+    const gaps = [...new Set([1, 2, 3, 6, 12, 24, st.threshold_gap])].sort((a, b) => a - b);
+    const gap = picker({ title: t('At most one alert every'), value: st.threshold_gap, options: gaps.map((n) => ({ value: n, label: n === 1 ? t('1 hour') : t('{0} hours', n) })) });
+    gap.addEventListener('change', () => { st.threshold_gap = Number(gap.value); save(); });
+    const alert = h('div', { class: 'group px-4' },
+      h('div', { class: 'switch-row' },
+        h('div', {}, h('div', { class: 'text-[1rem]', text: t('When new articles pile up') }),
+          h('div', { class: 'text-[0.75rem] text-muted', text: st.threshold_enabled
+            ? t('When {0} new articles arrived since you last opened the app', st.threshold)
+            : t('When many new articles arrived since you last opened the app') })),
+        pile));
+    if (st.threshold_enabled) {
+      alert.append(h('div', { class: 'flex gap-3 py-3' },
+        h('div', { class: 'flex flex-col gap-1.5 flex-1 min-w-0' }, h('span', { class: 'field-label', text: t('New articles') }), count),
+        h('div', { class: 'flex flex-col gap-1.5 flex-1 min-w-0' }, h('span', { class: 'field-label', text: t('At most one every') }), gap)));
+    }
+    box.append(alert);
+
+    // Quiet hours: for the summary and the alert alike.
+    if (st.enabled || st.threshold_enabled) {
+      const q = h('div', { class: 'group px-4' },
+        h('div', { class: 'switch-row' },
+          h('div', {}, h('div', { class: 'text-[1rem]', text: t('Quiet hours') }),
+            h('div', { class: 'text-[0.75rem] text-muted', text: t('No summaries or alerts in these hours') })),
+          quiet));
+      if (st.quiet_enabled) {
+        q.append(h('div', { class: 'flex items-center gap-3 py-3' },
+          h('span', { class: 'text-muted text-[0.875rem]', text: t('From') }), qStart,
+          h('span', { class: 'text-muted text-[0.875rem]', text: t('to|hours') }), qEnd));
+      }
+      box.append(q);
+    }
 
     // Devices
     if (info.devices.length) {

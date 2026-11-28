@@ -166,6 +166,7 @@ func (s *Server) Routes() http.Handler {
 			r.Post("/push/unsubscribe", s.handlePushUnsubscribe)
 			r.Delete("/push/subscriptions/{id}", s.handlePushDeleteDevice)
 			r.Post("/push/test", s.handlePushTest)
+			r.Post("/push/seen", s.handlePushSeen)
 
 			r.Post("/offline/sync", s.handleOfflineSync)
 			r.Post("/actions", s.handleActions)

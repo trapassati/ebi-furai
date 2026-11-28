@@ -32,13 +32,22 @@ function audio() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* not supported */ }
     ctx = new AC();
     master = ctx.createGain();
-    master.connect(ctx.destination);
+    // The sounds peak near full scale at "High": a limiter keeps two of
+    // them played together from clipping.
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.1;
+    master.connect(limiter).connect(ctx.destination);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
-  master.gain.value = (volume() / 100) ** 2 * 0.9;
+  // High (90) is full level, Medium about -5 dB, Low about -12 dB.
+  master.gain.value = Math.min(1, (volume() / 90) ** 1.3);
   return ctx;
 }
 
@@ -89,24 +98,25 @@ function noise({ at = 0, dur = 0.1, type = 'bandpass', f = 2000, f2, q = 1, g = 
 const SOUNDS = {
   // New articles after a refresh: a soft bell arpeggio (E5, G5, C6).
   refresh() {
-    [659.25, 783.99, 1046.5].forEach((f, i) => tone({ f, at: i * 0.07, dur: 0.38, type: 'triangle', g: 0.2, attack: 0.006 }));
+    [659.25, 783.99, 1046.5].forEach((f, i) => tone({ f, at: i * 0.07, dur: 0.38, type: 'triangle', g: 0.8, attack: 0.006 }));
   },
   // Starred: a small crystal bell.
   star() {
-    [[2093, 0.18, 0.6], [2093 * 2.76, 0.05, 0.3], [2093 * 5.4, 0.02, 0.15]].forEach(([f, g, dur]) => tone({ f, g, dur, attack: 0.002 }));
+    [[2093, 0.66, 0.6], [2093 * 2.76, 0.18, 0.3], [2093 * 5.4, 0.07, 0.15]].forEach(([f, g, dur]) => tone({ f, g, dur, attack: 0.002 }));
   },
   // Marked as read: a short falling drop.
   read() {
-    tone({ f: 1200, f2: 900, dur: 0.06, g: 0.2, attack: 0.002 });
+    tone({ f: 1200, f2: 900, dur: 0.08, g: 0.9, attack: 0.002 });
   },
   // Everything marked as read: a rising swoosh.
   allread() {
-    noise({ dur: 0.34, f: 400, f2: 4200, q: 1.4, g: 0.22, attack: 0.08 });
+    noise({ dur: 0.34, f: 400, f2: 4200, q: 1, g: 3, attack: 0.08 });
   },
-  // Something failed: two soft low thumps.
+  // Something failed: two soft low thumps (a triangle wave, so that phone
+  // speakers, which play almost nothing under 200 Hz, still let them through).
   error() {
-    tone({ f: 140, f2: 60, dur: 0.11, g: 0.5, attack: 0.002 });
-    tone({ f: 140, f2: 60, at: 0.13, dur: 0.11, g: 0.5, attack: 0.002 });
+    tone({ f: 180, f2: 90, dur: 0.12, type: 'triangle', g: 0.85, attack: 0.002 });
+    tone({ f: 180, f2: 90, at: 0.13, dur: 0.12, type: 'triangle', g: 0.85, attack: 0.002 });
   },
 };
 
