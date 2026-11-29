@@ -1,7 +1,9 @@
 // "Listen": the article read aloud by the device's own voice (Web Speech),
 // paragraph by paragraph. A small player floats over the article: back and
 // forward by a paragraph, play and pause, the speed. The paragraph being
-// read is highlighted and kept in view. At the end the player closes.
+// read is highlighted and kept in view, with a short pause between
+// paragraphs. At the end the player goes on to the next article of the
+// list ("Continuous listening", on by default) or closes.
 //
 // Speech is one utterance per sentence group: long utterances stop
 // halfway in some browsers. Pause cancels and remembers the place, since
@@ -12,13 +14,19 @@ import { getPrefs, setPref } from '../prefs.js';
 import { h, icon } from '../ui.js';
 import * as motion from '../motion.js';
 
-const RATES = [0.8, 1, 1.25, 1.5];
+export const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+// Silence after a paragraph, and after the title or a heading (ms at 1×).
+const GAP = 450;
+const GAP_HEADING = 800;
+// How long "Next: …" stays before the next article starts.
+const HANDOFF = 2500;
 const BLOCKS = 'p, h1, h2, h3, h4, h5, h6, li, blockquote, figcaption, dt, dd, td, .listen-run';
 const CONTAINERS = 'div, section, article, main, aside, header, footer';
 const BLOCK_TAGS = /^(P|H[1-6]|UL|OL|LI|DL|DT|DD|BLOCKQUOTE|FIGURE|FIGCAPTION|TABLE|PRE|DIV|SECTION|ARTICLE|MAIN|ASIDE|HEADER|FOOTER|HR|IMG|PICTURE|VIDEO|IFRAME)$/;
 const MAX_CHUNK = 220;
 
 let player = null; // { el, scroller, items, i, chunk, playing, lang, voice, ... }
+let handoff = null; // the player waiting for the next article to open
 
 export const supported = () => 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
 
@@ -114,20 +122,88 @@ function chunks(text) {
 
 // ---- the voice ----
 
-function pickVoice(lang) {
-  const voices = speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith(lang));
-  if (!voices.length) return null;
-  const score = (v) => (/(premium|enhanced|siri|natural|neural)/i.test(v.name) ? 4 : 0)
-    + (v.localService ? 2 : 0) + (v.default ? 1 : 0);
-  return voices.sort((a, b) => score(b) - score(a))[0];
+// The languages a voice can be chosen for, as guessLang names them.
+export const LANGS = Object.keys(STOP);
+
+// Joke and retro voices (Apple's "Eloquence" and novelty voices: Grandma,
+// Rocko, Zarvox...) are never picked by themselves: they are still in the
+// list of the settings for whoever wants them.
+const ODD_URI = /eloquence|speech\.synthesis\.voice|novelty/i;
+const ODD_NAME = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley)\b/i;
+
+export function oddVoice(v) {
+  return ODD_URI.test(v.voiceURI || '') || ODD_NAME.test(v.name || '');
 }
 
-function rate() {
+// "premium", "enhanced" or "": Apple puts the quality in the voice's URI
+// (com.apple.voice.premium.it-IT.Federica), other systems in the name.
+export function voiceQuality(v) {
+  const s = (v.voiceURI || '') + ' ' + (v.name || '');
+  if (/premium|neural|natural/i.test(s)) return 'premium';
+  if (/enhanced|siri/i.test(s)) return 'enhanced';
+  return '';
+}
+
+export function voicesFor(lang) {
+  if (!supported()) return [];
+  return speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith(lang));
+}
+
+// The best voice the device has for a language: the one chosen in the
+// settings if it is still there, otherwise the best sounding one.
+export function pickVoice(lang, { chosen = true } = {}) {
+  const voices = voicesFor(lang);
+  if (!voices.length) return null;
+  const want = chosen && (getPrefs().listen_voices || {})[lang];
+  if (want) {
+    const v = voices.find((x) => x.voiceURI === want);
+    if (v) return v;
+  }
+  const region = { it: 'it-it', en: 'en-us', fr: 'fr-fr', de: 'de-de', es: 'es-es' }[lang];
+  const score = (v) => (oddVoice(v) ? -10 : 0)
+    + ({ premium: 6, enhanced: 4 }[voiceQuality(v)] || 0)
+    + (v.lang.toLowerCase().replace('_', '-') === region ? 1 : 0)
+    + (v.localService ? 2 : 0) + (v.default ? 1 : 0);
+  return voices.slice().sort((a, b) => score(b) - score(a))[0];
+}
+
+// The voices arrive late in some browsers (and change when one is
+// downloaded): fn runs each time the list changes.
+export function onVoicesChange(fn) {
+  if (supported()) speechSynthesis.addEventListener('voiceschanged', fn);
+  return () => { if (supported()) speechSynthesis.removeEventListener('voiceschanged', fn); };
+}
+
+// A few words in the chosen voice, from the settings.
+const SAMPLE = {
+  it: 'Ciao! Così leggerò gli articoli in italiano.',
+  en: 'Hello! This is how I will read articles in English.',
+  fr: 'Bonjour ! Voici comment je lirai les articles en français.',
+  de: 'Hallo! So lese ich Artikel auf Deutsch vor.',
+  es: '¡Hola! Así leeré los artículos en español.',
+};
+
+export function tryVoice(lang, voice) {
+  if (!supported()) return;
+  if (player) stopListening();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(SAMPLE[lang] || SAMPLE.en);
+  u.lang = voice ? voice.lang : lang;
+  if (voice) u.voice = voice;
+  u.rate = rate();
+  speechSynthesis.speak(u);
+}
+
+export function continuous() {
+  return getPrefs().listen_continue !== false;
+}
+
+export function rate() {
   const r = Number(getPrefs().listen_rate);
   return RATES.includes(r) ? r : 1;
 }
 
-function rateLabel(r) {
+export function rateLabel(r) {
   return new Intl.NumberFormat(document.documentElement.lang || undefined).format(r) + '×';
 }
 
@@ -163,16 +239,87 @@ function speakCurrent() {
 
 function next() {
   const p = player;
+  const done = p.items[p.i];
   p.i++;
   p.chunk = 0;
   p.pieces = null;
-  if (p.i >= p.items.length) { stopListening(); return; }
+  if (p.i >= p.items.length) { finished(); return; }
+  // A short silence, longer after the title or a heading.
+  const gap = (done && /^H[1-6]$/.test(done.tagName) ? GAP_HEADING : GAP) / rate();
+  const my = p.token;
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => { if (player === p && my === p.token && p.playing) speakCurrent(); }, gap);
+}
+
+// The end of the article: on to the next one of the list, if there is one
+// and continuous listening is on, after a few seconds showing its title.
+function finished() {
+  const p = player;
+  const nextOne = continuous() && p.next ? p.next() : null;
+  if (!nextOne) { stopListening(); return; }
+  p.i = p.items.length - 1;
+  p.items.forEach((el) => el.classList.remove('speaking'));
+  p.waiting = nextOne;
+  p.nextTitle.textContent = nextOne.title || t('(untitled)');
+  p.nextLine.hidden = false;
+  motion.pop(p.nextLine);
+  paint();
+  const my = p.token;
+  clearTimeout(p.timer);
+  p.timer = setTimeout(() => { if (player === p && my === p.token && p.playing) goNext(); }, HANDOFF);
+}
+
+// Opens the next article; the reader then calls carryOn() with its text.
+function goNext() {
+  const p = player;
+  if (!p || !p.waiting) return;
+  clearTimeout(p.timer);
+  p.token++;
+  handoff = p;
+  // If the article does not arrive (an error), the player closes.
+  p.timer = setTimeout(() => { if (handoff === p) { handoff = null; stopListening(); } }, 20000);
+  p.openNext();
+}
+
+// True while the player waits for the next article: the reader keeps it.
+export function carryingOn() {
+  return !!handoff && handoff === player;
+}
+
+// The next article is on screen (or the full text of this one, arrived by
+// itself): read it from its title.
+export function carryOn(wrap) {
+  const p = handoff || player;
+  handoff = null;
+  if (!p || p !== player) return;
+  clearTimeout(p.timer);
+  p.items = blocks(wrap);
+  if (!p.items.length) { stopListening(); return; }
+  p.lang = guessLang(p.items.slice(0, 12).map((e) => e.textContent).join(' '), p.fallback);
+  p.voice = pickVoice(p.lang);
+  p.i = 0;
+  p.chunk = 0;
+  p.pieces = null;
+  p.waiting = null;
+  p.nextLine.hidden = true;
+  p.playing = true;
+  p.token++;
+  paint();
+  speechSynthesis.cancel();
   speakCurrent();
 }
 
 function jump(d) {
   const p = player;
   if (!p) return;
+  clearTimeout(p.timer);
+  if (p.waiting) {
+    // Waiting for the next article: forward starts it now, back reads the
+    // last paragraph again.
+    if (d > 0) { p.playing = true; goNext(); return; }
+    p.waiting = null;
+    p.nextLine.hidden = true;
+  }
   const to = Math.min(Math.max(p.i + d, 0), p.items.length - 1);
   // Back at the start of a paragraph already begun: restart it first.
   p.i = d < 0 && p.chunk > 0 ? p.i : to;
@@ -189,7 +336,10 @@ function setPlaying(on) {
   if (!p) return;
   p.playing = on;
   p.token++;
+  clearTimeout(p.timer);
   speechSynthesis.cancel();
+  // Play while "Next: …" waits (it was paused): the next article now.
+  if (on && p.waiting) { goNext(); paint(); return; }
   if (on) speakCurrent();
   paint();
 }
@@ -212,16 +362,18 @@ function paint() {
   if (!p) return;
   p.playBtn.replaceChildren(icon(p.playing ? 's-pause' : 's-play', 'w-6 h-6'));
   p.playBtn.setAttribute('aria-label', p.playing ? t('Pause') : t('Play'));
-  p.prevBtn.disabled = p.i === 0 && p.chunk === 0;
-  p.nextBtn.disabled = p.i >= p.items.length - 1;
+  p.prevBtn.disabled = p.i === 0 && p.chunk === 0 && !p.waiting;
+  p.nextBtn.disabled = p.i >= p.items.length - 1 && !p.waiting;
   p.rateBtn.textContent = rateLabel(rate());
-  p.where.textContent = t('{0} of {1}', p.i + 1, p.items.length);
+  p.where.textContent = p.waiting ? t('End') : t('{0} of {1}', p.i + 1, p.items.length);
 }
 
 // ---- the player ----
 
-// startListening(pane, scroller, wrap, { book }) reads the open article.
-export function startListening(pane, scroller, wrap, { book = () => false } = {}) {
+// startListening(pane, scroller, wrap, { book, next, openNext }) reads the
+// open article. next() gives the article that follows in the list (or
+// null), openNext() opens it.
+export function startListening(pane, scroller, wrap, { book = () => false, next: nextArticle = null, openNext = null } = {}) {
   if (!supported()) return;
   if (player) { setPlaying(!player.playing); return; }
   const items = blocks(wrap);
@@ -230,7 +382,7 @@ export function startListening(pane, scroller, wrap, { book = () => false } = {}
   const fallback = (document.documentElement.lang || 'it').slice(0, 2);
   const lang = guessLang(sample, fallback);
 
-  const p = { pane, scroller, items, i: 0, chunk: 0, pieces: null, playing: true, token: 0, lang, voice: null, book };
+  const p = { pane, scroller, items, i: 0, chunk: 0, pieces: null, playing: true, token: 0, lang, fallback, voice: null, book, next: nextArticle, openNext, waiting: null, timer: 0 };
   // Start from the paragraph at the top of the screen, if the reader has
   // already scrolled down.
   if (!book()) {
@@ -253,14 +405,18 @@ export function startListening(pane, scroller, wrap, { book = () => false } = {}
       const r = RATES[(RATES.indexOf(rate()) + 1) % RATES.length];
       setPref('listen_rate', r);
       // The new speed starts from the sentence being read.
-      if (p.playing) { p.token++; speechSynthesis.cancel(); speakCurrent(); }
+      if (p.playing && !p.waiting) { p.token++; clearTimeout(p.timer); speechSynthesis.cancel(); speakCurrent(); }
       paint();
     },
   });
   p.where = h('div', { class: 'listen-where', 'aria-live': 'polite' });
   const close = h('button', { class: 'listen-btn', type: 'button', 'aria-label': t('Stop listening'), title: t('Stop listening'), onclick: () => stopListening() }, icon('o-x-mark', 'w-5 h-5'));
+  // "Next: <title>", above the controls while the next article waits.
+  p.nextTitle = h('span', { class: 'listen-next-title' });
+  p.nextLine = h('div', { class: 'listen-next', 'aria-live': 'polite', hidden: true },
+    h('span', { class: 'listen-next-label', text: t('Next') }), p.nextTitle);
   p.el = h('div', { class: 'listen-bar glass', role: 'region', 'aria-label': t('Listen') },
-    p.rateBtn, p.prevBtn, p.playBtn, p.nextBtn, p.where, close);
+    p.nextLine, p.rateBtn, p.prevBtn, p.playBtn, p.nextBtn, p.where, close);
   pane.append(p.el);
   pane.classList.add('is-listening');
   motion.toastIn(p.el);
@@ -274,7 +430,9 @@ export function stopListening() {
   const p = player;
   if (!p) return;
   player = null;
+  if (handoff === p) handoff = null;
   p.token++;
+  clearTimeout(p.timer);
   try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
   p.items.forEach((el) => el.classList.remove('speaking'));
   p.pane.classList.remove('is-listening');
@@ -284,7 +442,7 @@ export function stopListening() {
 // Back from the background: iOS stops the voice without telling. The
 // player then shows the pause state, to go on from the same paragraph.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible' || !player || !player.playing) return;
+  if (document.visibilityState !== 'visible' || !player || !player.playing || player.waiting) return;
   if (!speechSynthesis.speaking) {
     player.playing = false;
     player.chunk = 0;
