@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.12.1
+
+- **Refresh button on the desktop**: a ↻ button in the home's bar, next to + and settings, fetches all feeds (the
+  R key and the pull on touch screens did it already). It spins while the feeds are fetched, whatever started it.
+
 ## 1.12.0
 
 - **Alert when new articles pile up**: in Settings › Notifications, a notification when a chosen number of articles
