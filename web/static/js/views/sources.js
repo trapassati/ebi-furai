@@ -14,6 +14,7 @@ import { saveDialog } from './saved.js';
 import { status as offlineStatus } from '../offline/index.js';
 import * as motion from '../motion.js';
 import { sortable } from '../sortable.js';
+import { isDesk } from '../desk.js';
 
 let ctx;
 let content;
@@ -39,6 +40,7 @@ export function mountSources(pane, context) {
   const bar = h('header', { class: 'bar' },
     h('div', { class: 'bar-inner' },
       smallTitle,
+      refreshButton(),
       h('button', { class: 'gbtn glass', 'aria-label': t('Add'), onclick: addMenu }, icon('o-plus')),
       h('button', { class: 'gbtn glass', 'aria-label': t('Settings'), onclick: () => openSettings(ctx) }, icon('o-cog-6-tooth'))));
   content = h('div', { class: 'pb-12' });
@@ -51,6 +53,27 @@ export function mountSources(pane, context) {
   collapsingTitle(scroller, smallTitle, () => 44);
   pullToRefresh(scroller, () => ctx.refreshAll());
   motion.smoothScroll(scroller);
+}
+
+// On the desktop there is no pull to refresh: a button in the home's bar
+// does it (R too). It spins while feeds are fetched, whoever started it.
+// Phones and iPads keep the pull.
+function refreshButton() {
+  let busy = false;
+  const svg = icon('o-arrow-path');
+  const btn = h('button', {
+    class: 'gbtn glass', 'aria-label': t('Refresh feeds'), dataset: { key: 'R' },
+    onclick: () => { if (!busy) ctx.refreshAll(); },
+  }, svg);
+  const place = () => { btn.hidden = !isDesk(); };
+  place();
+  document.addEventListener('deskchange', place);
+  document.addEventListener('refreshing', (e) => {
+    busy = e.detail;
+    svg.classList.toggle('spin', busy);
+    btn.setAttribute('aria-busy', String(busy));
+  });
+  return btn;
 }
 
 function isSelected(src) {

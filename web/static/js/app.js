@@ -273,8 +273,12 @@ function refreshCountersIfOld(maxAge) {
   if (Date.now() - sourcesAt > maxAge) reloadSources({ quiet: true });
 }
 
+// refreshAll asks the server to fetch every feed. While it runs, a
+// "refreshing" event on document (detail true, then false) lets the
+// desktop's refresh button spin, whatever started it (button, R, pull).
 async function refreshAll() {
   const before = state.sources ? state.sources.unread : null;
+  document.dispatchEvent(new CustomEvent('refreshing', { detail: true }));
   try {
     const r = await post('/api/refresh');
     // Feeds that keep failing would make the error sound at every refresh:
@@ -284,6 +288,7 @@ async function refreshAll() {
     if (!offline.status.online) toast(t('You\'re offline: saved articles can still be read'));
     else showError(e);
   }
+  document.dispatchEvent(new CustomEvent('refreshing', { detail: false }));
   await reloadSources();
   if (before !== null && state.sources && state.sources.unread > before) sounds.play('refresh');
   offline.syncNow();
