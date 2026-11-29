@@ -206,8 +206,10 @@ FAKE_SPEECH = """(() => {
   const fake = {
     speaking: false,
     getVoices: () => [
-      { lang: 'it-IT', name: 'Alice', localService: true, default: true },
-      { lang: 'en-US', name: 'Samantha (Enhanced)', localService: true, default: false },
+      { lang: 'it-IT', name: 'Grandma', voiceURI: 'com.apple.eloquence.it-IT.Grandma', localService: true, default: true },
+      { lang: 'it-IT', name: 'Alice', voiceURI: 'com.apple.voice.compact.it-IT.Alice', localService: true, default: false },
+      { lang: 'it-IT', name: 'Federica', voiceURI: 'com.apple.voice.premium.it-IT.Federica', localService: true, default: false },
+      { lang: 'en-US', name: 'Samantha (Enhanced)', voiceURI: 'com.apple.voice.enhanced.en-US.Samantha', localService: true, default: false },
     ],
     speak(u) {
       window.__said.push({ text: u.text, lang: u.lang, voice: u.voice && u.voice.name, rate: u.rate });
@@ -239,6 +241,7 @@ def listen_to_article(browser):
     check(said() >= 1, "it starts reading")
     first = pg.evaluate("window.__said[0]")
     check(first["rate"] == 1, f"at normal speed ({first})")
+    check(first["voice"] == "Federica", f"the best Italian voice, not a joke one ({first})")
     check(pg.locator(".reader-title.speaking, .article-body .speaking").count() == 1, "one paragraph is highlighted")
 
     # Pause: nothing more is said.
@@ -263,17 +266,35 @@ def listen_to_article(browser):
     pg.wait_for_timeout(500)
     check(pg.locator(".listen-bar").count() == 0 and pg.locator(".speaking").count() == 0, "closed, nothing highlighted")
 
-    # To the end: the player closes by itself.
+    # To the end, continuous listening on (the default): "Next: <title>",
+    # then the next article of the list opens and is read from its title.
+    title = pg.inner_text(".reader-title")
+    pg.click("#pane-reader button[aria-label=Ascolta]")
+    pg.wait_for_selector(".listen-next:not([hidden])", timeout=30000)
+    upcoming = pg.inner_text(".listen-next-title")
+    check(upcoming and upcoming != title, f"the next title is shown ({upcoming})")
+    pg.wait_for_function("t => document.querySelector('.reader-title') && document.querySelector('.reader-title').innerText !== t", arg=title, timeout=10000)
+    pg.wait_for_selector(".reader-title.speaking", timeout=5000)
+    check(pg.inner_text(".reader-title") == upcoming, "the next article is read")
+    check(pg.locator(".listen-next:not([hidden])").count() == 0, "the next title goes away")
+
+    # Continuous listening off: at the end the player closes by itself.
+    pg.click(".listen-bar button[aria-label='Smetti di ascoltare']")
+    pg.wait_for_timeout(500)
+    pg.evaluate("(() => { const p = JSON.parse(localStorage.getItem('prefs')); p.listen_continue = false; localStorage.setItem('prefs', JSON.stringify(p)); })()")
+    pg.reload()
+    pg.wait_for_selector(".article-body")
+    pg.wait_for_timeout(600)
     pg.click("#pane-reader button[aria-label=Ascolta]")
     pg.wait_for_selector(".listen-bar")
-    pg.wait_for_selector(".listen-bar", state="detached", timeout=20000)
+    pg.wait_for_selector(".listen-bar", state="detached", timeout=30000)
     check(pg.locator(".speaking").count() == 0, "at the end the player closes")
 
     # Another article stops it.
     pg.click("#pane-reader button[aria-label=Ascolta]")
     pg.wait_for_selector(".listen-bar")
     pg.evaluate("document.querySelector('#pane-reader button[aria-label=\\'Articolo successivo\\']').click()")
-    pg.wait_for_timeout(600)
+    pg.wait_for_selector(".listen-bar", state="detached", timeout=3000)
     check(pg.locator(".listen-bar").count() == 0, "opening another article stops it")
     guess = pg.evaluate("""import('/static/js/views/listen.js').then(m => [
       m.guessLang('The new version of the library is out and it works with the older one for you', 'it'),
@@ -284,5 +305,26 @@ def listen_to_article(browser):
     check(not pg.errors, "no page errors")
 
 
+def listen_settings(browser):
+    ctx = context(browser)
+    ctx.add_init_script(FAKE_SPEECH)
+    pg = login(ctx)
+    pg.click("button[aria-label=Impostazioni]")
+    pg.wait_for_timeout(700)
+    settings_page(pg, "reading")
+    check(pg.locator(".settings-sheet .picker:has-text('Automatica: Federica')").count() == 1, "the automatic choice is named")
+    check(pg.locator(".settings-sheet .switch-row:has-text('Lettura continua')").count() == 1, "continuous listening is there")
+    # Choosing a voice says a few words with it and keeps it on the device.
+    pg.locator(".settings-sheet .picker:has-text('Automatica: Federica')").click()
+    pg.click(".sheet .row-btn:has-text('Alice (IT)')")
+    pg.wait_for_timeout(300)
+    last = pg.evaluate("window.__said[window.__said.length - 1]")
+    check(last["voice"] == "Alice", f"the chosen voice is tried ({last})")
+    saved = pg.evaluate("JSON.parse(localStorage.getItem('prefs')).listen_voices")
+    check(saved.get("it") == "com.apple.voice.compact.it-IT.Alice", f"kept on the device ({saved})")
+    pg.evaluate("localStorage.removeItem('prefs')")
+    check(not pg.errors, "no page errors")
+
+
 if __name__ == "__main__":
-    run(mark_all_and_undo, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article)
+    run(mark_all_and_undo, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, listen_settings)

@@ -2,6 +2,14 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Listen, better**: choose the voice for each language in Settings › Reading › Listen, with a button to try it
+  (the automatic choice now skips Apple's joke voices and prefers the Premium and Enhanced ones). A short pause
+  between paragraphs, a little longer after the title and headings. Speed from 0.75× to 2×.
+- **Continuous listening** (on by default): at the end of an article the player shows the title of the next one of
+  the list and goes on with it after a couple of seconds; the articles you listen to become read.
+
 ## 1.12.1
 
 - **Refresh button on the desktop**: a ↻ button in the home's bar, next to + and settings, fetches all feeds (the

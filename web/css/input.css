@@ -788,6 +788,18 @@
     font-size: 0.875rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--c-accent); background: var(--c-hover);
   }
   .listen-where { flex: none; min-width: calc(58px * var(--ui)); padding: 0 calc(4px * var(--ui)); text-align: center; font-size: 0.8125rem; color: var(--c-muted); font-variant-numeric: tabular-nums; }
+  /* "Next: <title>" of continuous listening, just above the player. */
+  .listen-next {
+    position: absolute; left: 50%; translate: -50% 0; bottom: calc(100% + calc(8px * var(--ui)));
+    width: max-content; max-width: min(calc(100vw - calc(32px * var(--ui))), calc(440px * var(--ui)));
+    display: flex; align-items: baseline; gap: calc(6px * var(--ui)); white-space: nowrap;
+    padding: calc(8px * var(--ui)) calc(14px * var(--ui)); border-radius: calc(14px * var(--ui));
+    font-size: 0.875rem; background: var(--c-raise); box-shadow: var(--shadow-card);
+  }
+  .listen-next[hidden] { display: none; }
+  .listen-next-label { flex: none; font-weight: 600; color: var(--c-accent); }
+  .listen-next-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .listen-try { flex: none; padding: 0 calc(16px * var(--ui)); gap: calc(6px * var(--ui)); }
   .is-listening .reader-pad { height: calc(var(--safe-bottom) + calc(160px * var(--ui))); }
   .article-body .listen-run.speaking { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .article-body .speaking, .reader-title.speaking {

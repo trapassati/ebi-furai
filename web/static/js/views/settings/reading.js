@@ -4,7 +4,8 @@ import { t } from '../../i18n.js';
 import { put } from '../../api.js';
 import { getPrefs, setPref } from '../../prefs.js';
 import { state } from '../../state.js';
-import { h, picker, showError, toast, toggleSwitch } from '../../ui.js';
+import { h, icon, picker, showError, toast, toggleSwitch } from '../../ui.js';
+import * as listen from '../listen.js';
 
 // "5 minutes", "1 hour", "6 hours", "1 day"
 function intervalLabel(m) {
@@ -62,4 +63,77 @@ export function readingControls() {
       h('div', {}, h('div', { class: 'text-[1rem]', text: t('Merge duplicates') }),
         h('div', { class: 'text-[0.8125rem] text-muted', text: t('The same article from two feeds (a newspaper and Google News) shows up only once and is marked read everywhere. It applies to all devices.') })),
       dups)));
+}
+
+// Listen: the voice for each language the device can speak, the speed and
+// continuous listening. They belong to the device (iPhone and iPad have
+// different voices). The list is drawn again when the voices change (they
+// arrive late, or one has just been downloaded).
+const LANG_NAMES = { it: 'Italian', en: 'English', fr: 'French', de: 'German', es: 'Spanish' };
+
+function voiceLabel(v) {
+  const q = listen.voiceQuality(v);
+  const region = v.lang.replace('_', '-').split('-')[1];
+  const extra = [region, q === 'premium' ? t('Premium') : q === 'enhanced' ? t('Enhanced') : ''].filter(Boolean).join(', ');
+  return extra ? `${v.name} (${extra})` : v.name;
+}
+
+function voiceRows() {
+  const ui = (document.documentElement.lang || 'it').slice(0, 2);
+  const langs = listen.LANGS.slice().sort((a, b) => (b === ui) - (a === ui));
+  const rows = [];
+  for (const lang of langs) {
+    const voices = listen.voicesFor(lang);
+    if (!voices.length) continue;
+    const best = listen.pickVoice(lang, { chosen: false });
+    const chosen = (getPrefs().listen_voices || {})[lang] || '';
+    const options = [{ value: '', label: t('Automatic: {0}', best ? best.name : '') }];
+    voices.slice().sort((a, b) => (listen.oddVoice(a) - listen.oddVoice(b)) || a.name.localeCompare(b.name))
+      .forEach((v) => options.push({ value: v.voiceURI, label: voiceLabel(v) }));
+    const sel = picker({ title: t(LANG_NAMES[lang]), value: voices.some((v) => v.voiceURI === chosen) ? chosen : '', options });
+    sel.classList.add('flex-1', 'min-w-0');
+    sel.addEventListener('change', () => {
+      setPref('listen_voices', { ...(getPrefs().listen_voices || {}), [lang]: sel.value || undefined });
+      listen.tryVoice(lang, listen.pickVoice(lang));
+    });
+    const tryBtn = h('button', {
+      type: 'button', class: 'btn btn-plain listen-try', 'aria-label': t('Try the voice: {0}', t(LANG_NAMES[lang]).toLowerCase()),
+      onclick: () => listen.tryVoice(lang, listen.pickVoice(lang)),
+    }, icon('s-play', 'w-4 h-4 text-accent'), h('span', { text: t('Try') }));
+    rows.push(h('div', { class: 'flex flex-col gap-1.5' },
+      h('span', { class: 'field-label', text: t(LANG_NAMES[lang]) }),
+      h('div', { class: 'flex items-center gap-2' }, sel, tryBtn)));
+  }
+  return rows;
+}
+
+export function listenControls() {
+  if (!listen.supported()) return h('div', { class: 'text-[0.8125rem] text-muted px-1', text: t('This browser cannot read articles aloud.') });
+  const voicesBox = h('div', { class: 'flex flex-col gap-3' });
+  const fill = () => {
+    const rows = voiceRows();
+    voicesBox.replaceChildren(...(rows.length ? rows
+      : [h('div', { class: 'text-[0.8125rem] text-muted px-1', text: t('No voice found on this device yet.') })]));
+  };
+  fill();
+  const off = listen.onVoicesChange(() => { if (!voicesBox.isConnected) { off(); return; } fill(); });
+
+  const speed = picker({
+    title: t('Speed'), value: listen.rate(),
+    options: listen.RATES.map((r) => ({ value: r, label: listen.rateLabel(r) })),
+  });
+  speed.addEventListener('change', () => setPref('listen_rate', Number(speed.value)));
+
+  const cont = toggleSwitch(listen.continuous());
+  cont.addEventListener('change', () => setPref('listen_continue', cont.checked));
+
+  return h('div', { class: 'flex flex-col gap-3' },
+    voicesBox,
+    h('div', { class: 'text-[0.75rem] text-muted px-1', text: t('Better voices can be downloaded on the iPhone and iPad in Settings › Accessibility › Spoken Content › Voices.') }),
+    h('div', { class: 'flex flex-col gap-1.5' }, h('span', { class: 'field-label', text: t('Speed') }), speed),
+    h('div', { class: 'group px-4' },
+      h('div', { class: 'switch-row' },
+        h('div', {}, h('div', { class: 'text-[1rem]', text: t('Continuous listening') }),
+          h('div', { class: 'text-[0.8125rem] text-muted', text: t('At the end of an article the next one of the list starts. The articles you listen to become read.') })),
+        cont)));
 }

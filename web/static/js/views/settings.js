@@ -25,7 +25,7 @@ import { pageRow, rowButton, section } from './settings/parts.js';
 import { appearanceControls, soundControls } from './settings/appearance.js';
 import { notifyControls } from './settings/notifications.js';
 import { offlineControls } from './settings/offline.js';
-import { readingControls } from './settings/reading.js';
+import { listenControls, readingControls } from './settings/reading.js';
 import { adControls } from './settings/adfilter.js';
 import { backupControls } from './settings/backups.js';
 import { websubControls } from './settings/websub.js';
@@ -90,6 +90,7 @@ export function openSettings(ctx) {
       h('div', { class: 'flex flex-col gap-3 settings-sounds' }, note(t('They only apply to this device.')), soundControls())] },
     { id: 'reading', group: 'device', label: t('Reading'), icon: 'o-newspaper', tone: 'sky', body: () => [
       readingControls(),
+      subLabel(t('Listen')), listenControls(),
       subLabel('Offline'), offlineControls(),
       // Administrators change the ad filter in its own page.
       admin ? null : subLabel(t('Ads')), admin ? null : adControls(false)] },

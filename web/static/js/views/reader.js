@@ -11,7 +11,7 @@ import * as motion from '../motion.js';
 import * as sounds from '../sounds.js';
 import { enableImageViewer } from './imageviewer.js';
 import { sourceLabel } from './list.js';
-import { startListening, stopListening, supported as canListen } from './listen.js';
+import { carryingOn, carryOn, listening, startListening, stopListening, supported as canListen } from './listen.js';
 import { dropLeadingThumb, pauseVideos, playerBlock, videoOf } from '../youtube.js';
 
 let ctx;
@@ -23,6 +23,7 @@ let btnRead, btnStar, btnFull;
 let req = 0;
 let showFull = false;
 let loadingFull = false;
+let keepListening = false; // the full text arrived by itself while listening
 
 export function mountReader(pane, context) {
   ctx = context;
@@ -144,7 +145,11 @@ function renderHeaderOnly(item) {
 function render() {
   const a = state.article;
   if (!a) return;
-  stopListening(); // another article, or the full text in place of the feed's
+  // Another article, or the full text in place of the feed's, stops the
+  // voice; not the next article of continuous listening, read from its title.
+  const goOn = carryingOn() || keepListening;
+  keepListening = false;
+  if (!goOn) stopListening();
   clear(wrap);
   toolbar.classList.remove('hidden');
   motion.scrollTop(scroller, 0);
@@ -186,6 +191,7 @@ function render() {
   navDir = 0;
   updateToolbar();
   updateNav();
+  if (goOn) carryOn(wrap);
 }
 
 function updateToolbar() {
@@ -224,7 +230,14 @@ export const readerActions = {
 
 function listen() {
   if (!state.article) return;
-  startListening(scroller.parentElement, scroller, wrap, { book: () => book });
+  startListening(scroller.parentElement, scroller, wrap, {
+    book: () => book,
+    next: () => {
+      const items = state.list.items;
+      return items[items.findIndex((x) => x.id === state.articleId) + 1] || null;
+    },
+    openNext: () => step(1),
+  });
 }
 
 function step(dir) {
@@ -281,6 +294,9 @@ async function toggleFull(quiet) {
     if (r.words) a.words = r.words;
     showFull = true;
     loadingFull = false;
+    // Downloaded by itself (feed option) while the voice reads: it goes on
+    // with the full text instead of stopping.
+    keepListening = quiet === true && listening();
     render();
   } catch (e) {
     loadingFull = false;
