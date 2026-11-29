@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.13.0
 
 - **Listen, better**: choose the voice for each language in Settings › Reading › Listen, with a button to try it
   (the automatic choice now skips Apple's joke voices and prefers the Premium and Enhanced ones). A short pause
