@@ -113,7 +113,7 @@ export function listenControls() {
   const fill = () => {
     const rows = voiceRows();
     voicesBox.replaceChildren(...(rows.length ? rows
-      : [h('div', { class: 'text-[0.8125rem] text-muted px-1', text: t('No voice found on this device yet.') })]));
+      : [h('div', { class: 'text-[0.8125rem] text-muted px-1', text: t('The browser has not given the list of voices yet. Articles are still read with the system voice for their language.') })]));
   };
   fill();
   const off = listen.onVoicesChange(() => { if (!voicesBox.isConnected) { off(); return; } fill(); });
@@ -129,7 +129,7 @@ export function listenControls() {
 
   return h('div', { class: 'flex flex-col gap-3' },
     voicesBox,
-    h('div', { class: 'text-[0.75rem] text-muted px-1', text: t('Better voices can be downloaded on the iPhone and iPad in Settings › Accessibility › Spoken Content › Voices.') }),
+    h('div', { class: 'text-[0.75rem] text-muted px-1', text: t('On the iPhone and iPad Safari only offers some of the voices: those downloaded in Settings › Accessibility › Spoken Content › Voices usually do not show up here (a limit of Safari).') }),
     h('div', { class: 'flex flex-col gap-1.5' }, h('span', { class: 'field-label', text: t('Speed') }), speed),
     h('div', { class: 'group px-4' },
       h('div', { class: 'switch-row' },

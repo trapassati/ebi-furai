@@ -326,5 +326,24 @@ def listen_settings(browser):
     check(not pg.errors, "no page errors")
 
 
+def voices_arrive_late(browser):
+    # iOS: the list is empty at first and no "voiceschanged" comes.
+    ctx = context(browser)
+    ctx.add_init_script(FAKE_SPEECH)
+    ctx.add_init_script("""(() => {
+      const all = speechSynthesis.getVoices();
+      const t0 = Date.now();
+      speechSynthesis.getVoices = () => (Date.now() - t0 > 2500 ? all : []);
+      speechSynthesis.addEventListener = () => {};
+    })()""")
+    pg = login(ctx)
+    pg.click("button[aria-label=Impostazioni]")
+    pg.wait_for_timeout(700)
+    settings_page(pg, "reading")
+    pg.wait_for_selector(".settings-sheet .picker:has-text('Automatica: Federica')", timeout=8000)
+    check(True, "the voices show up when they arrive")
+    check(not pg.errors, "no page errors")
+
+
 if __name__ == "__main__":
-    run(mark_all_and_undo, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, listen_settings)
+    run(mark_all_and_undo, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, listen_settings, voices_arrive_late)

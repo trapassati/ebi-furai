@@ -739,8 +739,8 @@ export const IT = {
   "German": "Tedesco",
   "Spanish": "Spagnolo",
   "This browser cannot read articles aloud.": "Questo browser non sa leggere gli articoli ad alta voce.",
-  "No voice found on this device yet.": "Nessuna voce trovata per ora su questo dispositivo.",
-  "Better voices can be downloaded on the iPhone and iPad in Settings › Accessibility › Spoken Content › Voices.": "Su iPhone e iPad si scaricano voci migliori in Impostazioni › Accessibilità › Contenuto letto › Voci.",
+  "The browser has not given the list of voices yet. Articles are still read with the system voice for their language.": "Il browser non ha ancora dato l'elenco delle voci. Gli articoli vengono letti comunque con la voce di sistema della loro lingua.",
+  "On the iPhone and iPad Safari only offers some of the voices: those downloaded in Settings › Accessibility › Spoken Content › Voices usually do not show up here (a limit of Safari).": "Su iPhone e iPad Safari offre solo alcune voci: quelle scaricate in Impostazioni › Accessibilità › Contenuto letto › Voci di solito qui non compaiono (è un limite di Safari).",
   "Continuous listening": "Lettura continua",
   "At the end of an article the next one of the list starts. The articles you listen to become read.": "Alla fine di un articolo parte il successivo della lista. Gli articoli ascoltati diventano letti.",
 };
