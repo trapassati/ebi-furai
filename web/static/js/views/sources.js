@@ -15,6 +15,7 @@ import { status as offlineStatus } from '../offline/index.js';
 import * as motion from '../motion.js';
 import { sortable } from '../sortable.js';
 import { isDesk } from '../desk.js';
+import { mountSeason } from '../seasonal.js';
 
 let ctx;
 let content;
@@ -28,6 +29,7 @@ let firstRender = true;
 let prevNums = new Map(); // deck source -> count
 let prevBars = new Map(); // row key -> progress %
 let prevKeys = new Set();
+let seasonUpdate = null;
 
 const TONES = ['sky', 'aurora', 'rose', 'sunset', 'mint', 'indigo'];
 const TONE_VAR = { sky: '--k-blue', aurora: '--k-purple', rose: '--k-pink', sunset: '--k-orange', mint: '--k-teal', indigo: '--k-indigo' };
@@ -53,6 +55,13 @@ export function mountSources(pane, context) {
   collapsingTitle(scroller, smallTitle, () => 44);
   pullToRefresh(scroller, () => ctx.refreshAll());
   motion.smoothScroll(scroller);
+  // Seasonal effects (snow at Christmas) behind the title and the search
+  // field, a little past its bottom so the flakes fade out under it.
+  seasonUpdate = mountSeason(scroller, () => {
+    const pill = content.querySelector('.search-pill');
+    if (!pill) return 0;
+    return pill.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop + 24;
+  });
 }
 
 // On the desktop there is no pull to refresh: a button in the home's bar
@@ -241,6 +250,7 @@ export function renderSources() {
   clear(content);
   if (!s) return;
   draw(s);
+  if (seasonUpdate) seasonUpdate();
   if (focusKey) refocus(focusKey);
   if (keepY !== null && Math.abs(scroller.scrollTop - keepY) > 1) motion.scrollTop(scroller, keepY);
 }

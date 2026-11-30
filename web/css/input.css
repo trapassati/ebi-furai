@@ -269,6 +269,9 @@
   .page-title { font-size: 2.125rem; line-height: 1.1; font-weight: 700; letter-spacing: -0.015em; color: var(--c-fg); }
   .home-title { display: flex; align-items: center; gap: calc(10px * var(--ui)); font-family: "Ebi Furai JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", var(--font-sans); letter-spacing: 0.04em; }
   .home-logo { width: auto; height: 1.35em; flex: none; margin-left: calc(-2px * var(--ui)); filter: drop-shadow(0 calc(3px * var(--ui)) calc(6px * var(--ui)) rgb(150 90 20 / 0.22)); }
+  /* Seasonal effects (seasonal.js): a canvas behind the home's title and search field. */
+  .season-fx { position: absolute; top: 0; left: 0; width: 100%; display: block; pointer-events: none; z-index: 0; }
+  #pane-sources .pane-scroll > .safe-x { position: relative; z-index: 1; }
   .home-small { font-family: "Ebi Furai JP", "Hiragino Sans", var(--font-sans); letter-spacing: 0.04em; }
   /* "ebi · furai": rounded heavy letters, the dot a small rounded square in
      the orange of the shrimp's tail, sitting at the middle of the x-height */
