@@ -167,11 +167,34 @@ export function pickVoice(lang, { chosen = true } = {}) {
   return voices.slice().sort((a, b) => score(b) - score(a))[0];
 }
 
-// The voices arrive late in some browsers (and change when one is
-// downloaded): fn runs each time the list changes.
+// The voices arrive late in some browsers, and iOS does not always say when
+// (no "voiceschanged"): fn runs when the event comes, while the list keeps
+// changing in the first seconds, and when the app comes back to the screen
+// (a voice downloaded in the iPhone settings meanwhile).
 export function onVoicesChange(fn) {
-  if (supported()) speechSynthesis.addEventListener('voiceschanged', fn);
-  return () => { if (supported()) speechSynthesis.removeEventListener('voiceschanged', fn); };
+  if (!supported()) return () => {};
+  let count = speechSynthesis.getVoices().length;
+  const check = () => {
+    const n = speechSynthesis.getVoices().length;
+    if (n !== count) { count = n; fn(); }
+  };
+  const onEvent = () => { count = speechSynthesis.getVoices().length; fn(); };
+  let tries = 0;
+  const poll = () => {
+    clearInterval(timer);
+    tries = 0;
+    timer = setInterval(() => { check(); if (++tries > 30) clearInterval(timer); }, 300);
+  };
+  let timer = 0;
+  poll();
+  const onVisible = () => { if (document.visibilityState === 'visible') poll(); };
+  speechSynthesis.addEventListener?.('voiceschanged', onEvent);
+  document.addEventListener('visibilitychange', onVisible);
+  return () => {
+    clearInterval(timer);
+    speechSynthesis.removeEventListener?.('voiceschanged', onEvent);
+    document.removeEventListener('visibilitychange', onVisible);
+  };
 }
 
 // A few words in the chosen voice, from the settings.
@@ -392,9 +415,11 @@ export function startListening(pane, scroller, wrap, { book = () => false, next:
   }
   p.voice = pickVoice(lang);
   if (!p.voice && speechSynthesis.getVoices().length === 0) {
-    // Voices load late in some browsers: pick one as soon as they arrive.
-    speechSynthesis.addEventListener('voiceschanged', () => { if (player === p) p.voice = pickVoice(lang); }, { once: true });
+    // Voices not there yet: the system voice for the language reads until
+    // they arrive.
+    const off = onVoicesChange(() => { if (player !== p) { off(); return; } p.voice = pickVoice(p.lang); if (p.voice) off(); });
   }
+
 
   p.prevBtn = h('button', { class: 'listen-btn', type: 'button', 'aria-label': t('Previous paragraph'), title: t('Previous paragraph'), onclick: () => jump(-1) }, icon('o-backward', 'w-5 h-5'));
   p.playBtn = h('button', { class: 'listen-btn listen-play', type: 'button', onclick: () => setPlaying(!p.playing) });

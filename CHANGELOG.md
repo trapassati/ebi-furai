@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Listen**: on the iPhone and iPad the list of voices could stay empty in the settings ("no voice found"): Safari
+  gives it late and without telling. Now the app keeps checking for a few seconds and again when it comes back to
+  the screen. The settings also say that Safari offers only some voices (the downloaded ones usually do not show up).
+
 ## 1.13.0
 
 - **Listen, better**: choose the voice for each language in Settings › Reading › Listen, with a button to try it
