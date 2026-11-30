@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.13.1
 
 - **Listen**: on the iPhone and iPad the list of voices could stay empty in the settings ("no voice found"): Safari
   gives it late and without telling. Now the app keeps checking for a few seconds and again when it comes back to
