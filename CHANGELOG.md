@@ -2,6 +2,14 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.14.0
+
+- **Seasonal effects**: from 1 December to 6 January light snow falls behind the title and the search field of the
+  home, faint enough to blend with the background (a few dozen flakes of different sizes, white and see-through in
+  the dark theme). It runs only while the home is on screen, stops when the app is in the background and stays off
+  with "Reduce motion". On by default; it can be turned off in Settings › Appearance › Seasonal effects (per
+  device). Other holidays can be added later.
+
 ## 1.13.1
 
 - **Listen**: on the iPhone and iPad the list of voices could stay empty in the settings ("no voice found"): Safari

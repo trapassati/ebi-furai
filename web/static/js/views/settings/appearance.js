@@ -79,12 +79,24 @@ export function appearanceControls({ reading = false } = {}) {
     size,
     lineHeight,
     listSize,
+    seasonalRow(),
     touch ? h('div', { class: 'group px-4' },
       h('div', { class: 'switch-row' },
         h('div', {}, h('div', { class: 'text-[1rem]', text: t('Side-by-side pages') }),
           h('div', { class: 'text-[0.8125rem] text-muted', text: t('On an open iPhone Duo, full width: two columns like a book') })),
         book)) : null,
     uiSize);
+}
+
+// Seasonal effects on the home (snow from 1 December to 6 January).
+function seasonalRow() {
+  const sw = toggleSwitch(getPrefs().seasonal !== false);
+  sw.addEventListener('change', () => setPref('seasonal', sw.checked));
+  return h('div', { class: 'group px-4' },
+    h('div', { class: 'switch-row' },
+      h('div', {}, h('div', { class: 'text-[1rem]', text: t('Seasonal effects') }),
+        h('div', { class: 'text-[0.8125rem] text-muted', text: t('Small touches on the home during the holidays, like light snow from 1 December to 6 January.') })),
+      sw));
 }
 
 // Sound effects, with their volume (shown only when they are on).

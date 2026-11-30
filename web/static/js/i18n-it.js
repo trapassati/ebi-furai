@@ -743,4 +743,6 @@ export const IT = {
   "On the iPhone and iPad Safari only offers some of the voices: those downloaded in Settings › Accessibility › Spoken Content › Voices usually do not show up here (a limit of Safari).": "Su iPhone e iPad Safari offre solo alcune voci: quelle scaricate in Impostazioni › Accessibilità › Contenuto letto › Voci di solito qui non compaiono (è un limite di Safari).",
   "Continuous listening": "Lettura continua",
   "At the end of an article the next one of the list starts. The articles you listen to become read.": "Alla fine di un articolo parte il successivo della lista. Gli articoli ascoltati diventano letti.",
+  "Seasonal effects": "Effetti stagionali",
+  "Small touches on the home during the holidays, like light snow from 1 December to 6 January.": "Piccoli tocchi nella home durante le feste, come una neve leggera dal 1 dicembre al 6 gennaio.",
 };

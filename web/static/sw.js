@@ -46,6 +46,7 @@ const SHELL = [
   '/static/js/offline/index.js',
   '/static/js/push.js',
   '/static/js/motion.js',
+  '/static/js/seasonal.js',
   '/static/js/install.js',
   '/static/js/shortcuts.js',
   '/static/fonts/ebi-furai-mark.woff2',
