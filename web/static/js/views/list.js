@@ -519,10 +519,11 @@ export function updateRow(id) {
   if (wasStarred === !!a.starred && wasRead !== !!a.read) {
     const top = scroller.getBoundingClientRect().top + (parseFloat(getComputedStyle(scroller).paddingTop) || 0);
     const above = old.getBoundingClientRect().bottom <= top;
-    const h0 = old.offsetHeight;
+    // Exact heights (offsetHeight rounds): errors would add up over a batch.
+    const h0 = old.getBoundingClientRect().height;
     old.classList.toggle('read', !!a.read);
     old.setAttribute('aria-label', rowLabel(a));
-    const dh = old.offsetHeight - h0;
+    const dh = old.getBoundingClientRect().height - h0;
     if (dh && above) scroller.scrollTop += dh;
     if (!a.read) motion.rowChanged(old, { dot: old.querySelector('.unread-dot') });
     return;
@@ -699,11 +700,11 @@ function queueRead(id) {
   readTimer = setTimeout(flushReads, 400);
 }
 
-// The rows are greyed out only once the list stands still. Greying changes
-// the weight of the title, so a row can change height, and the scroll is
-// then corrected; doing that during an inertial scroll on iOS stops the
-// momentum and makes the list jerk. Rows are already off screen, so the
-// wait is invisible.
+// The rows are greyed out only once the list stands still. A read row keeps
+// its size (only colours change, the dot becomes a ring), so normally the
+// scroll needs no correction; if one is ever needed, doing it during an
+// inertial scroll on iOS would stop the momentum and make the list jerk.
+// Rows are already off screen, so the wait is invisible.
 const IDLE = 250;
 
 // flushReads marks the batch: rows grey out at once, the counters update
