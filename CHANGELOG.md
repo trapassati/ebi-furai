@@ -2,6 +2,14 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.14.1
+
+- **Mark as read while scrolling, steadier**: a row now keeps exactly its size when it becomes read. The title only
+  turns grey (it no longer gets lighter, which could make it one line shorter) and the blue dot becomes an empty
+  grey ring in the same place. Rows marked above the screen no longer change height, so the list no longer jumps
+  up. The browser's own scroll anchoring is turned off in the panes, so it can never correct the position a second
+  time (Safari is starting to support it).
+
 ## 1.14.0
 
 - **Seasonal effects**: from 1 December to 6 January light snow falls behind the title and the search field of the

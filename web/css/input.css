@@ -195,6 +195,9 @@
   #app { position: absolute; inset: 0; display: flex; overflow: hidden; }
   .pane { display: none; flex-direction: column; min-width: 0; height: 100%; position: relative; background: var(--c-bg); container-type: inline-size; }
   .pane-scroll {
+    /* The app keeps the position itself when rows change above the screen:
+       the browser's own scroll anchoring would correct a second time. */
+    overflow-anchor: none;
     flex: 1 1 auto;
     overflow-y: auto;
     overflow-x: hidden;
@@ -565,14 +568,18 @@
   .a-title { font-size: calc(1rem * var(--list-scale, 1)); transition: color 450ms ease; }
   .a-preview { font-size: calc(0.875rem * var(--list-scale, 1)); }
   .arow .thumb { transition: opacity 450ms ease; }
-  .arow.read .a-title { color: var(--c-muted); font-weight: 500; }
+  /* Read: only the colours change, never the size. A lighter title would be
+     narrower and could take one line less, and a row changing height above
+     the screen moves the list (mark as read while scrolling). */
+  .arow.read .a-title { color: var(--c-muted); }
   .arow.read .thumb { opacity: 0.65; }
   /* Reading time: a small clock tells it apart from "32 min" ago */
   .reading-time { display: inline-flex; align-items: center; gap: calc(3px * var(--ui)); white-space: nowrap; color: var(--c-muted); }
   .reading-time svg { width: 0.95em; height: 0.95em; flex: none; }
   .a-time { flex: none; font-size: calc(0.75rem * var(--list-scale, 1)); }
-  .unread-dot { width: calc(8px * var(--ui)); height: calc(8px * var(--ui)); border-radius: 9999px; background: var(--c-accent); flex: none; }
-  .arow.read .unread-dot { display: none; }
+  .unread-dot { width: calc(8px * var(--ui)); height: calc(8px * var(--ui)); border-radius: 9999px; background: var(--c-accent); flex: none; transition: background-color 450ms ease, box-shadow 450ms ease, opacity 450ms ease; }
+  /* Read: an empty grey ring in the same place, so nothing in the row moves. */
+  .arow.read .unread-dot { background: transparent; box-shadow: inset 0 0 0 calc(1.5px * var(--ui)) var(--c-muted); opacity: 0.7; }
   .crumbs { display: flex; align-items: center; gap: calc(4px * var(--ui)); font-size: calc(0.75rem * var(--list-scale, 1)); color: var(--c-muted); min-width: 0; }
   .crumbs svg { width: calc(12px * var(--ui)); height: calc(12px * var(--ui)); flex: none; color: var(--c-faint); }
 
