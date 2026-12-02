@@ -67,15 +67,22 @@ export function pullToRefresh(scroller, onRefresh) {
 
 // Pull up at the end of a scroll container (Reeder's "mark all as read").
 // The pull starts only with the list already at its bottom and canStart()
-// true; a pill rises from above the dock, and past the threshold it turns
-// accent-coloured and its label says to let go. Released there, onTrigger().
-// On a list shorter than the screen top and bottom coincide: pulling down
-// is still pull-to-refresh, pulling up is this.
-export function pullAtEnd(scroller, { canStart, onTrigger, pullLabel, releaseLabel }) {
-  const label = h('span', { text: pullLabel });
-  const pill = h('div', { class: 'pte-pill' }, icon('o-check-circle'), label);
-  const holder = h('div', { class: 'pte', 'aria-hidden': 'true' }, pill);
-  scroller.parentElement.appendChild(holder);
+// true. It plays on the dock button that does the same thing: a ring fills
+// around it and the button rises a little; past the threshold it turns
+// accent-coloured. Released there, onTrigger(). On a list shorter than the
+// screen top and bottom coincide: pulling down is still pull-to-refresh,
+// pulling up is this.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'pte-ring');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('aria-hidden', 'true');
+  const ring = document.createElementNS(SVG_NS, 'circle');
+  ring.setAttribute('cx', '24'); ring.setAttribute('cy', '24'); ring.setAttribute('r', '22.5');
+  ring.setAttribute('pathLength', '100');
+  svg.appendChild(ring);
+  button.appendChild(svg);
 
   const THRESHOLD = 80;
   let startY = 0;
@@ -84,24 +91,20 @@ export function pullAtEnd(scroller, { canStart, onTrigger, pullLabel, releaseLab
   let armed = false;
   let dist = 0;
 
-  // Just above the dock (whose space is the .dock-pad at the end of the list).
-  const place = () => {
-    const pad = scroller.querySelector('.dock-pad');
-    const below = scroller.parentElement.clientHeight - (scroller.offsetTop + scroller.clientHeight);
-    holder.style.bottom = (below + (pad ? pad.offsetHeight : 0)) + 'px';
-  };
   const atEnd = () => scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
 
   const render = (d, animate) => {
-    pill.style.transition = animate ? 'transform 220ms, opacity 220ms, background-color 150ms, color 150ms' : 'background-color 150ms, color 150ms';
-    pill.style.transform = `translateY(${30 - Math.min(d, 110) * 0.55}px) scale(${armed ? 1.04 : 1})`;
-    pill.style.opacity = String(Math.min(d / (THRESHOLD * 0.6), 1));
+    const p = Math.min(d / THRESHOLD, 1);
+    button.classList.toggle('pte-pulling', d > 0);
+    button.style.transition = animate ? '' : 'background-color 150ms, color 150ms';
+    ring.style.transition = animate ? 'stroke-dashoffset 220ms, opacity 220ms' : 'none';
+    ring.style.strokeDashoffset = String(100 - p * 100);
+    button.style.transform = d > 0 ? `translateY(${-p * 6}px) scale(${armed ? 1.08 : 1})` : '';
   };
   const arm = (on) => {
     if (on === armed) return;
     armed = on;
-    pill.classList.toggle('armed', on);
-    label.textContent = on ? releaseLabel : pullLabel;
+    button.classList.toggle('pte-armed', on);
   };
 
   scroller.addEventListener('touchstart', (e) => {
@@ -111,8 +114,6 @@ export function pullAtEnd(scroller, { canStart, onTrigger, pullLabel, releaseLab
     pulling = false;
     startY = e.touches[0].clientY;
     dist = 0;
-    arm(false);
-    place();
   }, { passive: true });
 
   scroller.addEventListener('touchmove', (e) => {
@@ -123,7 +124,7 @@ export function pullAtEnd(scroller, { canStart, onTrigger, pullLabel, releaseLab
       else if (dy < 0) { tracking = false; return; }
       else return;
     }
-    if (e.cancelable) e.preventDefault(); // no rubber band: the pill moves instead
+    if (e.cancelable) e.preventDefault(); // no rubber band: the button answers instead
     dist = Math.max(0, dy * 0.5);
     arm(dist >= THRESHOLD);
     render(dist, false);
@@ -135,9 +136,9 @@ export function pullAtEnd(scroller, { canStart, onTrigger, pullLabel, releaseLab
     if (!pulling) return;
     pulling = false;
     const fire = armed;
+    arm(false);
     render(0, true);
     if (fire) onTrigger();
-    setTimeout(() => arm(false), 220);
   };
   scroller.addEventListener('touchend', end);
   scroller.addEventListener('touchcancel', () => { arm(false); end(); });

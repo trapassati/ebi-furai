@@ -417,8 +417,6 @@ export const IT = {
   "Previous article": "Articolo precedente",
   "Previous paragraph": "Paragrafo precedente",
   "Pull down to refresh.": "Tira verso il basso per aggiornare.",
-  "Pull up to mark all as read": "Tira su per segnare tutto come letto",
-  "Release to mark all as read": "Rilascia per segnare tutto come letto",
   "Put it in the Shortcut, after \"Bearer \". You won't see it again: if you lose it, make a new one.": "Mettila nel comando rapido, dopo \"Bearer \". Non la vedrai più: se la perdi, creane una nuova.",
   "QR code for the authenticator app": "Codice QR per l'app dei codici di verifica",
   "Quiet hours": "Fascia silenziosa",

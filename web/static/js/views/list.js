@@ -79,13 +79,12 @@ export function mountList(pane, context) {
     reloadList();
   });
 
-  // At the end of the whole list (everything loaded), pulling up asks the
-  // same question as the dock button, then goes to "Non letti".
+  // At the end of the whole list (everything loaded), pulling up "charges"
+  // the ✓ of the dock and asks the same question, then goes to "Non letti".
   pullAtEnd(scroller, {
     canStart: () => state.list.done && !state.list.loading && !marking && canMarkAll(),
     onTrigger: () => markAllRead({ then: 'unread' }),
-    pullLabel: t('Pull up to mark all as read'),
-    releaseLabel: t('Release to mark all as read'),
+    button: markBtn,
   });
 
   rowSwipe(listEl, {

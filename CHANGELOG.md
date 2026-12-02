@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.15.1
+
+- **Pull up to mark all as read, quieter**: the floating pill is gone. While you pull, the ✓ button of the dock
+  charges: a blue ring fills around it and it rises a little; past the threshold it turns blue, and on release it
+  asks as before.
+
 ## 1.15.0
 
 - **Pull up to mark all as read**: at the end of a list, with every article loaded, pulling up past the last one
