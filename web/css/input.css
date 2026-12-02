@@ -77,7 +77,6 @@
   --c-sel: rgb(31 91 255 / 0.08);
   --c-accent: #1f5bff;
   --c-shrimp: #d9823f; /* the dot of the name, as the shrimp's tail */
-  --c-toast-action: #a9c0ff; /* button on a toast (toasts are inverted) */
   --c-accent-fg: #ffffff;
   --c-link: #1f5bff;
   --c-star: #ff9f1a;
@@ -133,7 +132,6 @@
   --c-accent: #8ea7ff;
   --c-accent-fg: #0b1020; /* text on the light accent */
   --c-shrimp: #ee9a57; /* the dot of the name, as the shrimp's tail */
-  --c-toast-action: #1f4fe0; /* button on a toast (toasts are inverted) */
   --c-link: #8ea7ff;
   --c-danger: #ff6383;
   --shadow-card: 0 calc(14px * var(--ui)) calc(34px * var(--ui)) calc(-18px * var(--ui)) rgb(0 0 0 / 0.7);
@@ -623,16 +621,13 @@
   }
   .ptr-spinner svg { width: calc(20px * var(--ui)); height: calc(20px * var(--ui)); }
   .ptr-spinner.loading svg { animation: spin 0.8s linear infinite; }
-  /* ---- pull up at the end: mark all as read ---- */
-  .pte { position: absolute; left: 0; right: 0; bottom: 0; height: 0; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; z-index: 5; }
-  .pte-pill {
-    margin-bottom: calc(12px * var(--ui)); display: flex; align-items: center; gap: calc(8px * var(--ui));
-    padding: calc(9px * var(--ui)) calc(16px * var(--ui)); border-radius: 9999px; background: var(--c-raise);
-    box-shadow: var(--shadow-card); color: var(--c-accent); font-size: 0.875rem; font-weight: 600; white-space: nowrap;
-    opacity: 0; transform: translateY(calc(30px * var(--ui)));
-  }
-  .pte-pill svg { width: calc(20px * var(--ui)); height: calc(20px * var(--ui)); flex: none; }
-  .pte-pill.armed { background: var(--c-accent); color: var(--c-accent-fg); }
+  /* ---- pull up at the end: the dock's ✓ button charges ---- */
+  .gbtn:has(.pte-ring) { position: relative; }
+  .pte-ring { position: absolute; inset: calc(-4px * var(--ui)); width: calc(100% + 8px * var(--ui)) !important; height: calc(100% + 8px * var(--ui)) !important; transform: rotate(-90deg); pointer-events: none; overflow: visible; }
+  .pte-ring circle { fill: none; stroke: var(--c-accent); stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0; }
+  .pte-pulling .pte-ring circle { opacity: 1; }
+  .gbtn.pte-armed { background: var(--c-accent) !important; color: var(--c-accent-fg); }
+  .gbtn.pte-armed .pte-ring circle { opacity: 0; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .spin { animation: spin 0.8s linear infinite; }
 
@@ -727,17 +722,30 @@
     bottom: calc(var(--safe-bottom) + calc(84px * var(--ui)));
     display: flex; flex-direction: column; align-items: center; gap: calc(8px * var(--ui)); padding: 0 calc(16px * var(--ui));
   }
+  /* Liquid Glass, like the dock: the material comes from .glass. */
   .toast {
-    max-width: calc(440px * var(--ui)); padding: calc(12px * var(--ui)) calc(20px * var(--ui)); border-radius: 9999px; font-size: 0.9375rem; font-weight: 500;
-    background: var(--c-fg); color: var(--c-bg); box-shadow: var(--shadow-float);
+    max-width: calc(440px * var(--ui)); min-height: calc(44px * var(--ui)); padding: calc(10px * var(--ui)) calc(20px * var(--ui));
+    border-radius: 9999px; font-size: 0.9375rem; font-weight: 500; color: var(--c-fg);
+    display: flex; align-items: center; gap: calc(10px * var(--ui));
   }
-  .toast.error { background: var(--c-danger); color: #fff; }
-  .toast.has-action { display: flex; align-items: center; gap: calc(14px * var(--ui)); padding-right: calc(8px * var(--ui)); pointer-events: auto; }
+  .toast:has(.toast-icon) { padding-left: calc(8px * var(--ui)); }
+  .toast-text { min-width: 0; }
+  .toast-icon {
+    width: calc(28px * var(--ui)); height: calc(28px * var(--ui)); border-radius: 9999px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--c-accent) 14%, transparent); color: var(--c-accent);
+  }
+  .toast-icon svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); }
+  .toast.error .toast-icon { background: color-mix(in srgb, var(--c-danger) 14%, transparent); color: var(--c-danger); }
+  .toast.has-action { gap: calc(12px * var(--ui)); padding-right: calc(6px * var(--ui)); pointer-events: auto; }
   .toast-action {
-    font: inherit; font-weight: 700; color: var(--c-toast-action); background: transparent;
-    padding: calc(6px * var(--ui)) calc(12px * var(--ui)); border-radius: 9999px; min-height: calc(36px * var(--ui));
+    font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--c-accent); flex: none;
+    background: color-mix(in srgb, var(--c-accent) 14%, transparent);
+    padding: 0 calc(14px * var(--ui)); border-radius: 9999px; min-height: calc(34px * var(--ui)); min-width: calc(34px * var(--ui));
+    display: inline-flex; align-items: center; justify-content: center; transition: background-color 120ms;
   }
-  .toast-action:active { background: color-mix(in srgb, var(--c-bg) 18%, transparent); }
+  .toast-action svg { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); }
+  .toast-action:active { background: color-mix(in srgb, var(--c-accent) 24%, transparent); }
 
   /* ---- welcome / login ---- */
   .welcome { background: var(--c-bg); }

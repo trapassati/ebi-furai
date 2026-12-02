@@ -2,6 +2,18 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.16.0
+
+- **Messages in glass**: the messages above the dock are made of the same glass as the dock and the bar buttons,
+  instead of a dark capsule. An icon says what kind of message it is (a tick for done, a red warning for errors) and
+  "Annulla" is a small blue button.
+- **Undo in the same message**: after "Annulla" the button turns into a spinner and the same message changes into
+  the answer, for example "12 articoli di nuovo non letti", instead of a second "Annullato" popping up. If the undo
+  fails, the message turns into the error.
+- **Pull up to mark all as read, quieter**: the floating pill is gone. While you pull, the ✓ button of the dock
+  charges: a blue ring fills around it and it rises a little; past the threshold it turns blue, and on release it
+  asks as before.
+
 ## 1.15.0
 
 - **Pull up to mark all as read**: at the end of a list, with every article loaded, pulling up past the last one
