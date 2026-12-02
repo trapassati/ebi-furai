@@ -68,8 +68,7 @@ export function pullToRefresh(scroller, onRefresh) {
 // Pull up at the end of a scroll container (Reeder's "mark all as read").
 // The pull starts only with the list already at its bottom and canStart()
 // true. It plays on the dock button that does the same thing: a ring fills
-// around it and the button rises a little; past the threshold it turns
-// accent-coloured. Released there, onTrigger(). On a list shorter than the
+// around it; past the threshold the button turns accent-coloured. Released there, onTrigger(). On a list shorter than the
 // screen top and bottom coincide: pulling down is still pull-to-refresh,
 // pulling up is this.
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -99,7 +98,7 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
     button.style.transition = animate ? '' : 'background-color 150ms, color 150ms';
     ring.style.transition = animate ? 'stroke-dashoffset 220ms, opacity 220ms' : 'none';
     ring.style.strokeDashoffset = String(100 - p * 100);
-    button.style.transform = d > 0 ? `translateY(${-p * 6}px) scale(${armed ? 1.08 : 1})` : '';
+    button.style.transform = armed ? 'scale(1.08)' : ''; // the button stays in place: only the ring moves
   };
   const arm = (on) => {
     if (on === armed) return;
