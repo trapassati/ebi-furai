@@ -27,6 +27,8 @@ func (s *Server) selection(r *http.Request, source, search string) (store.Select
 
 func (s *Server) decorate(a *store.ArticleSummary) {
 	a.Thumbnail = s.images.URL(a.Thumbnail)
+	// Previews stored before double-escaped markup was removed.
+	a.Preview = content.StripEscapedTags(a.Preview)
 }
 
 func (s *Server) handleListArticles(w http.ResponseWriter, r *http.Request) {

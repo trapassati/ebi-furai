@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.16.1
+
+- **Pull up to mark all as read**: the ✓ button of the dock no longer moves up while the ring fills; it stays in
+  place, so the ring stays centred on it.
+- **Previews**: feeds that escape their HTML twice (HDblog, for example) showed tags like `<strong>` in the
+  preview under the title. They are removed, also from the articles already downloaded.
+
 ## 1.16.0
 
 - **Messages in glass**: the messages above the dock are made of the same glass as the dock and the bar buttons,

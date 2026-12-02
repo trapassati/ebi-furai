@@ -5,6 +5,7 @@ package content
 import (
 	"bytes"
 	"net/url"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -88,8 +89,30 @@ func ResolveURL(base *url.URL, ref string) string {
 	return base.ResolveReference(u).String()
 }
 
-// PlainText converts HTML to whitespace-normalized plain text.
+// escapedTag finds markup that was still there after one pass: feeds that
+// escape their HTML twice ("&lt;strong&gt;") leave it as literal text.
+var escapedTag = regexp.MustCompile(`(?i)</?(?:a|b|i|u|em|strong|small|mark|span|p|br|div|img|ul|ol|li|h[1-6]|blockquote|sup|sub|figure|figcaption|code|pre)\b[^<>]*>`)
+
+// PlainText converts HTML to whitespace-normalized plain text. Markup that
+// was escaped twice by the feed is removed too.
 func PlainText(raw string) string {
+	text := plainText(raw)
+	if escapedTag.MatchString(text) {
+		text = plainText(text)
+	}
+	return text
+}
+
+// StripEscapedTags removes markup left as literal text in an already plain
+// text (a preview); text without it comes back unchanged.
+func StripEscapedTags(text string) string {
+	if !escapedTag.MatchString(text) {
+		return text
+	}
+	return plainText(text)
+}
+
+func plainText(raw string) string {
 	z := html.NewTokenizer(strings.NewReader(raw))
 	var b strings.Builder
 	skip := 0
