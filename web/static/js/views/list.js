@@ -3,7 +3,7 @@
 import { dockInBar, isDesk } from '../desk.js';
 import { t } from '../i18n.js';
 import { get, isNetworkError, patch, post } from '../api.js';
-import { longPress, pullToRefresh, rowSwipe } from '../gestures.js';
+import { longPress, pullAtEnd, pullToRefresh, rowSwipe } from '../gestures.js';
 import { getPrefs, onPrefsChange, setPref } from '../prefs.js';
 import { state, sourceTitle, findFeed, findFolder } from '../state.js';
 import { status as offlineStatus, syncNow as offlineSync } from '../offline/index.js';
@@ -35,7 +35,7 @@ export function mountList(pane, context) {
   filterBtns = [fbtn('starred', t('Starred only')), fbtn('unread', t('Unread|filter')), fbtn('all', t('All articles'))];
   searchBtn = h('button', { class: 'gbtn glass', 'aria-label': t('Search'), onclick: toggleSearch }, icon('o-magnifying-glass'));
   const dock = h('footer', { class: 'dock' },
-    h('button', { class: 'gbtn glass', 'aria-label': t('Mark all as read'), dataset: { key: '⇧A' }, onclick: markAllRead }, icon('o-check-circle')),
+    h('button', { class: 'gbtn glass', 'aria-label': t('Mark all as read'), dataset: { key: '⇧A' }, onclick: () => markAllRead() }, icon('o-check-circle')),
     h('div', { class: 'dock-group glass', role: 'group', 'aria-label': t('Filter') }, filterBtns),
     searchBtn);
 
@@ -77,6 +77,17 @@ export function mountList(pane, context) {
   pullToRefresh(scroller, async () => {
     await ctx.refreshAll();
     reloadList();
+  });
+
+  // At the end of the whole list (everything loaded), pulling up marks it
+  // all as read and goes to "Non letti". No confirmation: the toast offers
+  // Undo, and the gesture is deliberate enough.
+  pullAtEnd(scroller, {
+    canStart: () => state.list.done && !state.list.loading && !marking
+      && (state.list.items.some((a) => !a.read) || pendingReads.size > 0),
+    onTrigger: () => markAllRead({ ask: false, then: 'unread' }),
+    pullLabel: t('Pull up to mark all as read'),
+    releaseLabel: t('Release to mark all as read'),
   });
 
   rowSwipe(listEl, {
@@ -563,15 +574,21 @@ export function openListSearch() {
   else toggleSearch();
 }
 
-async function markAllRead() {
+// ask: false skips the confirmation (the pull at the end of the list).
+// then: the source to show once the dots have gone (the same list reloads
+// by itself when it is already that one).
+async function markAllRead({ ask = true, then = '' } = {}) {
   const name = sourceTitle(state.source);
-  const ok = await confirmDialog({
-    title: t('Mark everything as read?'),
-    message: state.list.query ? t('Search results in "{0}"', name) : t('All articles in "{0}"', name),
-    okLabel: t('Mark as read|filter'),
-    icon: 'o-check',
-  });
-  if (!ok) return;
+  if (ask) {
+    const ok = await confirmDialog({
+      title: t('Mark everything as read?'),
+      message: state.list.query ? t('Search results in "{0}"', name) : t('All articles in "{0}"', name),
+      okLabel: t('Mark as read|filter'),
+      icon: 'o-check',
+    });
+    if (!ok) return;
+  }
+  if (pendingReads.size) flushReads(true);
   sounds.play('allread');
   // Everything on screen changes at once; the server and the offline copy
   // follow in the background, and the list reloads when they are done.
@@ -586,9 +603,11 @@ async function markAllRead() {
     return r.bottom > 0 && r.top < window.innerHeight;
   });
   const grey = () => rows.forEach((row) => row.classList.add('read'));
-  if (motion.enabled() && dots.length) {
-    window.gsap.to(dots, { scale: 0, duration: 0.22, stagger: { amount: 0.18 }, ease: 'back.in(2)', onComplete: grey });
-  } else grey();
+  const greyed = new Promise((done) => {
+    if (motion.enabled() && dots.length) {
+      window.gsap.to(dots, { scale: 0, duration: 0.22, stagger: { amount: 0.18 }, ease: 'back.in(2)', onComplete: () => { grey(); done(); } });
+    } else { grey(); done(); }
+  });
   const posted = post('/api/articles/mark-read', body).catch((e) => { showError(e); return null; });
   const job = (async () => {
     await posted;
@@ -597,15 +616,18 @@ async function markAllRead() {
     if (state.source === source) await reloadList();
   })();
   marking = job;
+  // The new list waits for the marking (loadMore awaits `marking`), so it
+  // never shows as unread what has just been marked.
+  if (then && then !== source) greyed.then(() => { if (state.source === source) ctx.selectSource(then); });
   // A few seconds to change one's mind: "Annulla" brings back as unread
   // exactly the articles this operation marked.
   toast(t('Everything marked as read'), '', {
     duration: 6000,
-    action: { label: t('Undo'), onClick: () => undoMarkAll(posted, job, source) },
+    action: { label: t('Undo'), onClick: () => undoMarkAll(posted, job, source, then) },
   });
 }
 
-async function undoMarkAll(posted, job, source) {
+async function undoMarkAll(posted, job, source, then) {
   const run = (async () => {
     const r = await posted;
     if (!r) return; // the marking itself failed: nothing to undo
@@ -626,7 +648,7 @@ async function undoMarkAll(posted, job, source) {
   await run;
   if (marking === run) marking = null;
   await ctx.reloadSources();
-  if (state.source === source) await reloadList();
+  if (state.source === source || (then && state.source === then)) await reloadList();
 }
 
 // A "mark all as read" still running: lists wait for it before loading, so

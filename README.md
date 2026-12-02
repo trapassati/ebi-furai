@@ -47,8 +47,8 @@ The interface is in **English and Italian**, chosen from the device's language.
   can be hidden channel by channel.
 - **Read later**: save any page from the browser (a bookmarklet) or from the iPhone's share button (a Shortcut);
   its text is kept in its own collection, offline too.
-- **Made for touch**: swipe to star or mark as read, pull to refresh, mark as read while scrolling,
-  "mark the ones above / below as read", undo for every bulk action; soft sound effects if you like them.
+- **Made for touch**: swipe to star or mark as read, pull to refresh, pull up at the end to mark all as read,
+  mark as read while scrolling, "mark the ones above / below as read", undo for every bulk action; soft sound effects if you like them.
 - **Works offline**: the latest unread articles and the starred ones are kept on the device; what you do
   offline is sent when the connection comes back.
 - **Notifications and badge**: a summary of what's unread at the times you choose, with the count on the
