@@ -66,11 +66,19 @@ export function pullToRefresh(scroller, onRefresh) {
 }
 
 // Pull up at the end of a scroll container (Reeder's "mark all as read").
-// The pull starts only with the list already at its bottom and canStart()
-// true. It plays on the dock button that does the same thing: a ring fills
-// around it; past the threshold the button turns accent-coloured. Released there, onTrigger(). On a list shorter than the
-// screen top and bottom coincide: pulling down is still pull-to-refresh,
-// pulling up is this.
+// The list follows the finger past its end and, as it goes, a ring fills
+// around the dock button that does the same thing; past the threshold the
+// button turns accent-coloured. Let go there: onTrigger(). It works in two
+// ways, since iOS lets a page stop a scroll only on the first touchmove:
+// - the touch starts with the list already at its end: the gesture takes
+//   it from the first upward move and moves the list itself (with
+//   resistance), so nothing else moves it;
+// - the list reaches its end during the touch (scrolled up to it, finger
+//   still down): iOS stretches the list beyond its end by itself, and the
+//   ring follows that stretch, read from scrollTop. A list that only glides
+//   to its end after the finger has left never fires.
+// On a list shorter than the screen top and bottom coincide: pulling down
+// is still pull-to-refresh, pulling up is this.
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -83,81 +91,101 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
   svg.appendChild(ring);
   button.appendChild(svg);
 
-  const THRESHOLD = 80;
-  let startY = 0;
-  let pulling = false;
-  let tracking = false;
+  const THRESHOLD = 64; // how far the list has to go past its end, in px
+  const content = () => scroller.firstElementChild;
+  const maxScroll = () => scroller.scrollHeight - scroller.clientHeight;
+  const atEnd = () => scroller.scrollTop >= maxScroll() - 4;
+
+  let touching = false;
+  let mode = ''; // '' | 'own' (we move the list) | 'native' (iOS stretches it)
+  let startX = 0, startY = 0;
+  let over = 0;  // how far past the end, in px
   let armed = false;
-  let dist = 0;
 
-  const atEnd = () => scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
-
-  const render = (d, animate) => {
+  const showRing = (d, animate) => {
     const p = Math.min(d / THRESHOLD, 1);
     button.classList.toggle('pte-pulling', d > 0);
     button.style.transition = animate ? '' : 'background-color 150ms, color 150ms';
     ring.style.transition = animate ? 'stroke-dashoffset 220ms, opacity 220ms' : 'none';
     ring.style.strokeDashoffset = String(100 - p * 100);
-    button.style.transform = armed ? 'scale(1.08)' : ''; // the button stays in place: only the ring moves
+    const on = d >= THRESHOLD;
+    if (on !== armed) {
+      armed = on;
+      button.classList.toggle('pte-armed', on);
+    }
+    button.style.transform = armed ? 'scale(1.08)' : '';
   };
-  const arm = (on) => {
-    if (on === armed) return;
-    armed = on;
-    button.classList.toggle('pte-armed', on);
+  const moveList = (d, animate) => {
+    const el = content();
+    if (!el) return;
+    el.style.transition = animate ? 'transform 380ms cubic-bezier(0.22, 1.2, 0.36, 1)' : 'none';
+    el.style.transform = d ? `translateY(${-d}px)` : '';
+  };
+  const reset = (animate) => {
+    over = 0;
+    if (mode === 'own') moveList(0, animate);
+    showRing(0, animate);
+    mode = '';
   };
 
-  // iOS lets a page stop a scroll only on the first touchmove: once the
-  // list has started to move (or to bounce), preventDefault is ignored. So
-  // the gesture claims the touch on its very first upward move, and gives
-  // up when that move is not cancelable (the list is already scrolling or
-  // still gliding): then the ring stays empty and the list scrolls as usual.
-  let startX = 0;
-  let claimed = false;
   scroller.addEventListener('touchstart', (e) => {
-    tracking = false;
-    if (e.touches.length !== 1 || !atEnd() || !canStart()) return;
-    tracking = true;
-    claimed = false;
-    pulling = false;
+    touching = e.touches.length === 1;
+    mode = '';
+    over = 0;
     startX = e.touches[0].clientX;
     startY = e.touches[0].clientY;
-    dist = 0;
   }, { passive: true });
 
   scroller.addEventListener('touchmove', (e) => {
-    if (!tracking) return;
+    if (!touching || mode === 'native') return;
     const dx = e.touches[0].clientX - startX;
     const dy = startY - e.touches[0].clientY; // upwards is positive
-    if (!claimed) {
-      if (dy <= 0 && dx === 0) return; // no movement yet
-      // Down (scrolling back up the list), sideways (a row swipe), or a
-      // touch iOS has already given to the scroll: not ours.
-      if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable || !atEnd()) { tracking = false; return; }
-      claimed = true;
+    if (mode === '') {
+      if (dy <= 0 && dx === 0) return;
+      // Ours only from the very first move, upwards, at the end, with
+      // something to mark; otherwise the scroll (or a row swipe) goes on,
+      // and the native way may still take over at the end.
+      if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable || !atEnd() || !canStart()) {
+        if (Math.abs(dx) > Math.abs(dy)) touching = false; // a row swipe: not a pull at all
+        mode = 'skip';
+        return;
+      }
+      mode = 'own';
     }
-    e.preventDefault(); // ours from the first move: the list stays still
-    if (!pulling) {
-      if (Math.abs(dx) > Math.abs(dy) + 4) { tracking = false; return; } // turned into a row swipe
-      if (dy <= 6) return;
-      pulling = true;
-    }
-    dist = Math.max(0, dy * 0.5);
-    arm(dist >= THRESHOLD);
-    render(dist, false);
+    if (mode !== 'own') return;
+    e.preventDefault();
+    if (Math.abs(dx) > Math.abs(dy) + 8) { reset(true); touching = false; return; }
+    // Resistance, like the iOS stretch: the further, the harder.
+    const d = Math.max(0, dy);
+    over = d * 0.55 / (1 + d / 600);
+    moveList(over, false);
+    showRing(over, false);
   }, { passive: false });
 
+  // The native way: while the finger is down, iOS reports the stretch past
+  // the end as a scrollTop beyond the maximum.
+  scroller.addEventListener('scroll', () => {
+    if (!touching || mode === 'own') return;
+    const past = scroller.scrollTop - maxScroll();
+    if (past > 0 && (mode === 'native' || canStart())) {
+      mode = 'native';
+      over = past;
+      showRing(over, false);
+    } else if (mode === 'native') {
+      over = 0;
+      showRing(0, false);
+    }
+  }, { passive: true });
+
   const end = () => {
-    if (!tracking) return;
-    tracking = false;
-    if (!pulling) return;
-    pulling = false;
-    const fire = armed;
-    arm(false);
-    render(0, true);
+    const fire = touching && over >= THRESHOLD && (mode === 'own' || mode === 'native');
+    touching = false;
+    if (mode === 'own' || mode === 'native') reset(true);
+    mode = '';
     if (fire) onTrigger();
   };
   scroller.addEventListener('touchend', end);
-  scroller.addEventListener('touchcancel', () => { arm(false); end(); });
+  scroller.addEventListener('touchcancel', () => { touching = false; reset(true); });
 }
 
 // Horizontal swipe on article rows (event delegation on the list).

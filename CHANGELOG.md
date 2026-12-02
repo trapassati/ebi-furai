@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.16.3
+
+- **Pull up to mark all as read, like Reeder**: the list now follows the finger past its end, with resistance,
+  while the ring fills around the ✓ button; let go past the threshold to mark all as read. It also works in one
+  movement: scroll up to the end and keep pulling without lifting the finger (iOS stretches the list and the ring
+  follows). A list that only glides to its end after the finger has left never fires.
+
 ## 1.16.2
 
 - **Pull up to mark all as read, reliable on iPhone/iPad**: the gesture now takes the touch from its very first
