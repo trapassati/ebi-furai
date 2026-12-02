@@ -90,7 +90,7 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
   let armed = false;
   let dist = 0;
 
-  const atEnd = () => scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+  const atEnd = () => scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
 
   const render = (d, animate) => {
     const p = Math.min(d / THRESHOLD, 1);
@@ -106,24 +106,41 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
     button.classList.toggle('pte-armed', on);
   };
 
+  // iOS lets a page stop a scroll only on the first touchmove: once the
+  // list has started to move (or to bounce), preventDefault is ignored. So
+  // the gesture claims the touch on its very first upward move, and gives
+  // up when that move is not cancelable (the list is already scrolling or
+  // still gliding): then the ring stays empty and the list scrolls as usual.
+  let startX = 0;
+  let claimed = false;
   scroller.addEventListener('touchstart', (e) => {
     tracking = false;
     if (e.touches.length !== 1 || !atEnd() || !canStart()) return;
     tracking = true;
+    claimed = false;
     pulling = false;
+    startX = e.touches[0].clientX;
     startY = e.touches[0].clientY;
     dist = 0;
   }, { passive: true });
 
   scroller.addEventListener('touchmove', (e) => {
     if (!tracking) return;
+    const dx = e.touches[0].clientX - startX;
     const dy = startY - e.touches[0].clientY; // upwards is positive
-    if (!pulling) {
-      if (dy > 6 && atEnd()) pulling = true;
-      else if (dy < 0) { tracking = false; return; }
-      else return;
+    if (!claimed) {
+      if (dy <= 0 && dx === 0) return; // no movement yet
+      // Down (scrolling back up the list), sideways (a row swipe), or a
+      // touch iOS has already given to the scroll: not ours.
+      if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable || !atEnd()) { tracking = false; return; }
+      claimed = true;
     }
-    if (e.cancelable) e.preventDefault(); // no rubber band: the button answers instead
+    e.preventDefault(); // ours from the first move: the list stays still
+    if (!pulling) {
+      if (Math.abs(dx) > Math.abs(dy) + 4) { tracking = false; return; } // turned into a row swipe
+      if (dy <= 6) return;
+      pulling = true;
+    }
     dist = Math.max(0, dy * 0.5);
     arm(dist >= THRESHOLD);
     render(dist, false);

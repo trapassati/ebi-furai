@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.16.2
+
+- **Pull up to mark all as read, reliable on iPhone/iPad**: the gesture now takes the touch from its very first
+  upward move, so the list stays still while the ring fills (before, the list could bounce and the ring fill at the
+  same time, or the ring stay empty). When the list is still gliding or bouncing, the gesture leaves it alone; a
+  sideways swipe on a row is never taken for a pull.
+
 ## 1.16.1
 
 - **Pull up to mark all as read**: the ✓ button of the dock no longer moves up while the ring fills; it stays in
