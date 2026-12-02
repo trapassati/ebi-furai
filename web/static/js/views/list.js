@@ -14,7 +14,7 @@ import * as sounds from '../sounds.js';
 import { openSaveHelp, removeSaved } from './saved.js';
 
 let ctx;
-let titleEl, subtitleEl, smallTitle, listEl, sentinel, emptyEl, scroller, filterBtns, searchBox, searchInput, searchBtn;
+let markBtn, titleEl, subtitleEl, smallTitle, listEl, sentinel, emptyEl, scroller, filterBtns, searchBox, searchInput, searchBtn;
 let observer;
 
 export function mountList(pane, context) {
@@ -35,7 +35,7 @@ export function mountList(pane, context) {
   filterBtns = [fbtn('starred', t('Starred only')), fbtn('unread', t('Unread|filter')), fbtn('all', t('All articles'))];
   searchBtn = h('button', { class: 'gbtn glass', 'aria-label': t('Search'), onclick: toggleSearch }, icon('o-magnifying-glass'));
   const dock = h('footer', { class: 'dock' },
-    h('button', { class: 'gbtn glass', 'aria-label': t('Mark all as read'), dataset: { key: '⇧A' }, onclick: () => markAllRead() }, icon('o-check-circle')),
+    markBtn = h('button', { class: 'gbtn glass', 'aria-label': t('Mark all as read'), dataset: { key: '⇧A' }, onclick: () => markAllRead() }, icon('o-check-circle')),
     h('div', { class: 'dock-group glass', role: 'group', 'aria-label': t('Filter') }, filterBtns),
     searchBtn);
 
@@ -79,13 +79,11 @@ export function mountList(pane, context) {
     reloadList();
   });
 
-  // At the end of the whole list (everything loaded), pulling up marks it
-  // all as read and goes to "Non letti". No confirmation: the toast offers
-  // Undo, and the gesture is deliberate enough.
+  // At the end of the whole list (everything loaded), pulling up asks the
+  // same question as the dock button, then goes to "Non letti".
   pullAtEnd(scroller, {
-    canStart: () => state.list.done && !state.list.loading && !marking
-      && (state.list.items.some((a) => !a.read) || pendingReads.size > 0),
-    onTrigger: () => markAllRead({ ask: false, then: 'unread' }),
+    canStart: () => state.list.done && !state.list.loading && !marking && canMarkAll(),
+    onTrigger: () => markAllRead({ then: 'unread' }),
     pullLabel: t('Pull up to mark all as read'),
     releaseLabel: t('Release to mark all as read'),
   });
@@ -225,6 +223,22 @@ export function renderListHeader() {
     clear(b).append(icon(icons[b.dataset.v][on ? 1 : 0]));
   }
   searchBtn.classList.toggle('text-accent', state.list.searchOpen);
+  syncMarkBtn();
+}
+
+// canMarkAll: the list has something to mark. Loaded rows decide when
+// there are unread ones or the list is complete; while it is still loading
+// (or not loaded yet) the source's counter decides, where it has one.
+function canMarkAll() {
+  const l = state.list;
+  if (l.items.some((a) => !a.read)) return true;
+  if (l.done) return false;
+  if (state.source === 'starred' || l.query || !state.sources) return true;
+  return sourceUnread() > 0;
+}
+
+function syncMarkBtn() {
+  if (markBtn) markBtn.disabled = !canMarkAll();
 }
 
 // listHasStale: the list shows articles its filter now excludes (read ones
@@ -253,6 +267,7 @@ export function resetList() {
   l.loadedAt = Date.now();
   scanIndex = 0;
   clear(listEl);
+  syncMarkBtn();
   emptyEl.classList.add('hidden');
   float(null);
   motion.scrollTop(scroller, 0);
@@ -335,6 +350,7 @@ function float(art) {
 }
 
 function showEmpty() {
+  syncMarkBtn();
   const l = state.list;
   const empty = l.items.length === 0 && l.done;
   emptyEl.classList.toggle('hidden', !empty);
@@ -510,6 +526,7 @@ async function markRange(id, direction) {
 }
 
 export function updateRow(id) {
+  syncMarkBtn();
   const a = state.list.items.find((x) => x.id === id);
   listEl.querySelectorAll('.arow.selected').forEach((r) => {
     if (Number(r.dataset.id) !== state.articleId || state.cols === 1) r.classList.remove('selected');
@@ -568,26 +585,24 @@ async function toggle(id, field) {
 }
 
 // For the keyboard shortcuts.
-export function markAllReadShortcut() { return markAllRead(); }
+export function markAllReadShortcut() { return canMarkAll() ? markAllRead() : undefined; }
 export function openListSearch() {
   if (state.list.searchOpen) searchInput.focus();
   else toggleSearch();
 }
 
-// ask: false skips the confirmation (the pull at the end of the list).
 // then: the source to show once the dots have gone (the same list reloads
 // by itself when it is already that one).
-async function markAllRead({ ask = true, then = '' } = {}) {
+async function markAllRead({ then = '' } = {}) {
+  if (!canMarkAll()) return;
   const name = sourceTitle(state.source);
-  if (ask) {
-    const ok = await confirmDialog({
-      title: t('Mark everything as read?'),
-      message: state.list.query ? t('Search results in "{0}"', name) : t('All articles in "{0}"', name),
-      okLabel: t('Mark as read|filter'),
-      icon: 'o-check',
-    });
-    if (!ok) return;
-  }
+  const ok = await confirmDialog({
+    title: t('Mark everything as read?'),
+    message: state.list.query ? t('Search results in "{0}"', name) : t('All articles in "{0}"', name),
+    okLabel: t('Mark as read|filter'),
+    icon: 'o-check',
+  });
+  if (!ok) return;
   if (pendingReads.size) flushReads(true);
   sounds.play('allread');
   // Everything on screen changes at once; the server and the offline copy
@@ -595,6 +610,7 @@ async function markAllRead({ ask = true, then = '' } = {}) {
   const source = state.source;
   const body = { source, max_id: state.list.maxId, q: state.list.query };
   state.list.items.forEach((a) => { a.read = true; });
+  syncMarkBtn();
   if (!body.q) ctx.markedAllRead(source);
   const rows = listEl.querySelectorAll('.arow');
   // Only the dots on screen animate: the others just disappear with them.

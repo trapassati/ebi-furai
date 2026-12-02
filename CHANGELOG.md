@@ -5,10 +5,12 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 ## 1.15.0
 
 - **Pull up to mark all as read**: at the end of a list, with every article loaded, pulling up past the last one
-  shows "Pull up to mark all as read"; past the threshold the pill turns blue and says to let go. Released there,
-  the whole list is marked as read without asking (the dots shrink away as with the button) and the app goes to
-  Unread. The toast offers Undo for a few seconds, as for the other bulk actions. On a list shorter than the screen,
-  pulling down still refreshes and pulling up marks as read.
+  shows "Pull up to mark all as read"; past the threshold the pill turns blue and says to let go. Released there, it
+  asks the same question as the ✓ button of the dock; once confirmed, the list is marked as read and the app goes
+  to Unread. The toast offers Undo for a few seconds. On a list shorter than the screen, pulling down still
+  refreshes and pulling up marks as read.
+- **Fixed**: the "Mark all as read" button (and ⇧A) stayed active on a list with nothing unread; it is now greyed
+  out until there is something to mark.
 
 ## 1.14.1
 
