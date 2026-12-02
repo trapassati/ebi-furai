@@ -204,26 +204,70 @@ export function fullDate(ts) { return fullFmt.format(new Date(ts * 1000)); }
 
 // toast shows a short message; opts.action ({label, onClick}) adds a
 // button (for example "Annulla"), opts.duration how long it stays.
+// The icon that says what kind of message it is. Plain notices have none.
+const TOAST_ICONS = { success: 'o-check', error: 'o-exclamation-triangle', undone: 'o-arrow-uturn-left' };
+
+// toast: a glass capsule above the dock, like the dock's own buttons.
+// type: '' (a notice), 'success' or 'error'; opts.icon overrides the icon.
+// opts.action: { label, onClick }. When onClick returns a promise the toast
+// stays: the button turns into a spinner, then the same toast changes into
+// the answer and leaves. The promise may give a string (shown with the
+// "undo" arrow), { message, type, icon }, or nothing (the toast just leaves);
+// if it fails, the toast turns into the error.
 export function toast(message, type = '', opts = {}) {
   if (type === 'error' && !opts.silent) sounds.play('error');
   const box = document.getElementById('toasts');
-  const el = h('div', { class: 'toast ' + type, role: 'status' }, h('span', { text: message }));
+  const text = h('span', { class: 'toast-text', text: message });
+  const el = h('div', { class: 'toast glass', role: 'status' }, text);
+  const setKind = (kind, iconName) => {
+    el.classList.toggle('error', kind === 'error');
+    const old = el.querySelector('.toast-icon');
+    if (old) old.remove();
+    const name = iconName || TOAST_ICONS[kind];
+    if (name) el.prepend(h('span', { class: 'toast-icon' }, icon(name)));
+  };
+  setKind(type, opts.icon);
   let gone = false;
+  let timer = 0;
   const close = () => {
     if (gone) return;
     gone = true;
+    clearTimeout(timer);
     motion.toastOut(el).then(() => el.remove());
   };
+  const closeIn = (ms) => { clearTimeout(timer); timer = setTimeout(close, ms); };
   if (opts.action) {
     el.classList.add('has-action');
-    el.append(h('button', {
-      class: 'toast-action', type: 'button', text: opts.action.label,
-      onclick: () => { close(); opts.action.onClick(); },
-    }));
+    const btn = h('button', { class: 'toast-action', type: 'button', text: opts.action.label });
+    btn.addEventListener('click', async () => {
+      if (btn.disabled) return;
+      const result = opts.action.onClick();
+      if (!result || typeof result.then !== 'function') { close(); return; }
+      btn.disabled = true;
+      clearTimeout(timer);
+      clear(btn).append(icon('o-arrow-path', 'spin'));
+      let answer;
+      try {
+        answer = await result;
+      } catch (e) {
+        answer = { message: (e && e.message) || t('Error'), type: 'error' };
+      }
+      if (!answer) { close(); return; }
+      if (typeof answer === 'string') answer = { message: answer, type: 'undone' };
+      if (answer.type === 'error') sounds.play('error');
+      motion.toastMorph(el, () => {
+        btn.remove();
+        el.classList.remove('has-action');
+        text.textContent = answer.message;
+        setKind(answer.type || '', answer.icon);
+      });
+      closeIn(answer.type === 'error' ? 4500 : 1800);
+    });
+    el.append(btn);
   }
   box.append(el);
   motion.toastIn(el);
-  setTimeout(close, opts.duration || (type === 'error' ? 4500 : 2600));
+  closeIn(opts.duration || (type === 'error' ? 4500 : 2600));
 }
 
 let lastOfflineToast = 0;

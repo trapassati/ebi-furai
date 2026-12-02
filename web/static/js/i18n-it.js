@@ -616,6 +616,8 @@ export const IT = {
   "Unchanged": "Invariata",
   "Undo": "Annulla",
   "Undone": "Annullato",
+  "1 article back to unread": "1 articolo di nuovo non letto",
+  "{0} articles back to unread": "{0} articoli di nuovo non letti",
   "Unknown error": "Errore sconosciuto",
   "Unread": "Non letti",
   "Unread summary": "Riepilogo dei non letti",

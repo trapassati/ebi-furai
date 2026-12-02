@@ -189,18 +189,16 @@ function newFilter({ feed, after }) {
       const id = r.filter.id;
       const n = r.applied;
       const undo = async () => {
-        try {
-          if (r.undo) await post('/api/articles/mark-read/undo', { token: r.undo });
-          await del(`/api/filters/${id}`);
-          toast(t('Filter undone'));
-          after();
-          await refreshAll();
-        } catch (err) { showError(err); }
+        if (r.undo) await post('/api/articles/mark-read/undo', { token: r.undo });
+        await del(`/api/filters/${id}`);
+        after();
+        refreshAll();
+        return t('Filter undone');
       };
       const msg = !n ? t('Filter created')
         : action === 'hide' ? (n === 1 ? t('Filter created: 1 article hidden') : t('Filter created: {0} articles hidden', numFmt.format(n)))
           : (n === 1 ? t('Filter created: 1 article marked as read') : t('Filter created: {0} articles marked as read', numFmt.format(n)));
-      toast(msg, '', { action: { label: t('Undo'), onClick: undo }, duration: 6000 });
+      toast(msg, 'success', { action: { label: t('Undo'), onClick: undo }, duration: 6000 });
       after();
       await refreshAll();
     } catch (err) {

@@ -507,18 +507,16 @@ async function markRange(id, direction) {
   await ctx.reloadSources({ quiet: true });
   offlineSync();
   if (!n) { toast(t('They were all read already')); return; }
-  toast(n === 1 ? t('1 marked as read') : t('{0} marked as read', n), '', {
+  toast(n === 1 ? t('1 marked as read') : t('{0} marked as read', n), 'success', {
     duration: 6000,
     action: {
       label: t('Undo'),
       onClick: async () => {
-        try {
-          await post('/api/articles/mark-read/undo', { token: r.undo });
-        } catch (e) { showError(e); return; }
+        const u = await post('/api/articles/mark-read/undo', { token: r.undo });
         changed.forEach((x) => ctx.articleChanged(x, { read: false }));
         await ctx.reloadSources({ quiet: true });
         offlineSync();
-        toast(t('Undone'));
+        return restoredText(u);
       },
     },
   });
@@ -636,34 +634,41 @@ async function markAllRead({ then = '' } = {}) {
   if (then && then !== source) greyed.then(() => { if (state.source === source) ctx.selectSource(then); });
   // A few seconds to change one's mind: "Annulla" brings back as unread
   // exactly the articles this operation marked.
-  toast(t('Everything marked as read'), '', {
+  toast(t('Everything marked as read'), 'success', {
     duration: 6000,
     action: { label: t('Undo'), onClick: () => undoMarkAll(posted, job, source, then) },
   });
 }
 
+// The answer of the undo, shown by the same toast that offered it.
 async function undoMarkAll(posted, job, source, then) {
   const run = (async () => {
     const r = await posted;
-    if (!r) return; // the marking itself failed: nothing to undo
+    if (!r) return null; // the marking itself failed: nothing to undo
     if (!r.undo) {
-      toast(r.queued ? t('Offline it can\'t be undone') : t('Nothing to undo'));
-      return;
+      return { message: r.queued ? t('Offline it can\'t be undone') : t('Nothing to undo'), icon: 'o-information-circle' };
     }
     await job.catch(() => {});
-    try {
-      await post('/api/articles/mark-read/undo', { token: r.undo });
-    } catch (e) {
-      showError(e);
-      return;
-    }
-    toast(t('Undone'));
+    return restoredText(await post('/api/articles/mark-read/undo', { token: r.undo }));
   })();
-  marking = run; // lists wait for the undo too
-  await run;
-  if (marking === run) marking = null;
-  await ctx.reloadSources();
-  if (state.source === source || (then && state.source === then)) await reloadList();
+  marking = run.catch(() => {}); // lists wait for the undo too
+  const mine = marking;
+  try {
+    return await run;
+  } finally {
+    if (marking === mine) marking = null;
+    await ctx.reloadSources();
+    if (state.source === source || (then && state.source === then)) await reloadList();
+  }
+}
+
+// "Ripristinati 12 articoli come non letti", or the generic text when the
+// server does not say how many.
+function restoredText(u) {
+  const n = u && typeof u.restored === 'number' ? u.restored : -1;
+  if (n === 1) return t('1 article back to unread');
+  if (n > 1) return t('{0} articles back to unread', n);
+  return t('Undone');
 }
 
 // A "mark all as read" still running: lists wait for it before loading, so

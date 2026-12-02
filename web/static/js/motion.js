@@ -289,6 +289,16 @@ export function toastIn(el) {
   gsap.fromTo(el, { y: 16, opacity: 0, scale: 0.96 }, { y: 0, opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.8)' });
 }
 
+// toastMorph: the same toast changes its content (after "Annulla"): a
+// quick squeeze while the text is swapped, so it reads as one message.
+export function toastMorph(el, swap) {
+  if (!enabled()) { swap(); return; }
+  gsap.to(el, {
+    scale: 0.94, opacity: 0.6, duration: 0.12, ease: 'power2.in',
+    onComplete: () => { swap(); gsap.to(el, { scale: 1, opacity: 1, duration: 0.3, ease: 'back.out(2)' }); },
+  });
+}
+
 export function toastOut(el) {
   if (!enabled()) return Promise.resolve();
   return gsap.to(el, { y: 8, opacity: 0, duration: 0.2, ease: 'power2.in' }).then();
