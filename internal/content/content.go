@@ -89,22 +89,19 @@ func ResolveURL(base *url.URL, ref string) string {
 	return base.ResolveReference(u).String()
 }
 
-// escapedTag finds markup that was still there after one pass: feeds that
-// escape their HTML twice ("&lt;strong&gt;") leave it as literal text.
+// escapedTag finds markup still there after the HTML has become text: feeds
+// that escape their HTML twice ("&lt;strong&gt;") leave it as literal text.
 var escapedTag = regexp.MustCompile(`(?i)</?(?:a|b|i|u|em|strong|small|mark|span|p|br|div|img|ul|ol|li|h[1-6]|blockquote|sup|sub|figure|figcaption|code|pre)\b[^<>]*>`)
 
-// PlainText converts HTML to whitespace-normalized plain text. Markup that
-// was escaped twice by the feed is removed too.
+// PlainText converts HTML to whitespace-normalized plain text.
 func PlainText(raw string) string {
-	text := plainText(raw)
-	if escapedTag.MatchString(text) {
-		text = plainText(text)
-	}
-	return text
+	return plainText(raw)
 }
 
 // StripEscapedTags removes markup left as literal text in an already plain
-// text (a preview); text without it comes back unchanged.
+// text (a preview of a feed that escapes its HTML twice); text without it
+// comes back unchanged. Not for YouTube descriptions, whose "<b>" is what
+// the author typed.
 func StripEscapedTags(text string) string {
 	if !escapedTag.MatchString(text) {
 		return text

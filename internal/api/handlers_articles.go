@@ -27,8 +27,11 @@ func (s *Server) selection(r *http.Request, source, search string) (store.Select
 
 func (s *Server) decorate(a *store.ArticleSummary) {
 	a.Thumbnail = s.images.URL(a.Thumbnail)
-	// Previews stored before double-escaped markup was removed.
-	a.Preview = content.StripEscapedTags(a.Preview)
+	// Previews stored before double-escaped markup was removed (YouTube
+	// descriptions are plain text: their tags are the author's own).
+	if !strings.Contains(a.URL, "youtube.com/") && !strings.Contains(a.URL, "youtu.be/") {
+		a.Preview = content.StripEscapedTags(a.Preview)
+	}
 }
 
 func (s *Server) handleListArticles(w http.ResponseWriter, r *http.Request) {

@@ -420,13 +420,20 @@ func buildArticle(it *gofeed.Item, feedBase *url.URL, siteURL string, cutoff int
 	if strings.TrimSpace(raw) == "" {
 		raw = it.Description
 	}
+	fromMedia := false
 	if strings.TrimSpace(raw) == "" {
 		// YouTube: only a media:group, with the thumbnail and the
 		// description.
 		raw = mediaHTML(it, link, thumbnail(it, "", base))
+		fromMedia = true
 	}
 	clean := content.Sanitize(raw, base)
 	text := content.PlainText(clean)
+	preview := text
+	if !fromMedia {
+		// Feeds that escape their HTML twice: no "<strong>" in the preview.
+		preview = content.StripEscapedTags(text)
+	}
 
 	title := strings.TrimSpace(it.Title)
 	if strings.ContainsAny(title, "<&") {
@@ -456,7 +463,7 @@ func buildArticle(it *gofeed.Item, feedBase *url.URL, siteURL string, cutoff int
 		Title:       content.Truncate(title, 500),
 		Author:      content.Truncate(author, 200),
 		Content:     clean,
-		Preview:     content.Truncate(text, 280),
+		Preview:     content.Truncate(preview, 280),
 		Thumbnail:   thumbnail(it, clean, base),
 		PublishedAt: pub.Unix(),
 		Text:        text,
