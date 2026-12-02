@@ -65,6 +65,84 @@ export function pullToRefresh(scroller, onRefresh) {
   scroller.addEventListener('touchcancel', end);
 }
 
+// Pull up at the end of a scroll container (Reeder's "mark all as read").
+// The pull starts only with the list already at its bottom and canStart()
+// true; a pill rises from above the dock, and past the threshold it turns
+// accent-coloured and its label says to let go. Released there, onTrigger().
+// On a list shorter than the screen top and bottom coincide: pulling down
+// is still pull-to-refresh, pulling up is this.
+export function pullAtEnd(scroller, { canStart, onTrigger, pullLabel, releaseLabel }) {
+  const label = h('span', { text: pullLabel });
+  const pill = h('div', { class: 'pte-pill' }, icon('o-check-circle'), label);
+  const holder = h('div', { class: 'pte', 'aria-hidden': 'true' }, pill);
+  scroller.parentElement.appendChild(holder);
+
+  const THRESHOLD = 80;
+  let startY = 0;
+  let pulling = false;
+  let tracking = false;
+  let armed = false;
+  let dist = 0;
+
+  // Just above the dock (whose space is the .dock-pad at the end of the list).
+  const place = () => {
+    const pad = scroller.querySelector('.dock-pad');
+    const below = scroller.parentElement.clientHeight - (scroller.offsetTop + scroller.clientHeight);
+    holder.style.bottom = (below + (pad ? pad.offsetHeight : 0)) + 'px';
+  };
+  const atEnd = () => scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2;
+
+  const render = (d, animate) => {
+    pill.style.transition = animate ? 'transform 220ms, opacity 220ms, background-color 150ms, color 150ms' : 'background-color 150ms, color 150ms';
+    pill.style.transform = `translateY(${30 - Math.min(d, 110) * 0.55}px) scale(${armed ? 1.04 : 1})`;
+    pill.style.opacity = String(Math.min(d / (THRESHOLD * 0.6), 1));
+  };
+  const arm = (on) => {
+    if (on === armed) return;
+    armed = on;
+    pill.classList.toggle('armed', on);
+    label.textContent = on ? releaseLabel : pullLabel;
+  };
+
+  scroller.addEventListener('touchstart', (e) => {
+    tracking = false;
+    if (e.touches.length !== 1 || !atEnd() || !canStart()) return;
+    tracking = true;
+    pulling = false;
+    startY = e.touches[0].clientY;
+    dist = 0;
+    arm(false);
+    place();
+  }, { passive: true });
+
+  scroller.addEventListener('touchmove', (e) => {
+    if (!tracking) return;
+    const dy = startY - e.touches[0].clientY; // upwards is positive
+    if (!pulling) {
+      if (dy > 6 && atEnd()) pulling = true;
+      else if (dy < 0) { tracking = false; return; }
+      else return;
+    }
+    if (e.cancelable) e.preventDefault(); // no rubber band: the pill moves instead
+    dist = Math.max(0, dy * 0.5);
+    arm(dist >= THRESHOLD);
+    render(dist, false);
+  }, { passive: false });
+
+  const end = () => {
+    if (!tracking) return;
+    tracking = false;
+    if (!pulling) return;
+    pulling = false;
+    const fire = armed;
+    render(0, true);
+    if (fire) onTrigger();
+    setTimeout(() => arm(false), 220);
+  };
+  scroller.addEventListener('touchend', end);
+  scroller.addEventListener('touchcancel', () => { arm(false); end(); });
+}
+
 // Horizontal swipe on article rows (event delegation on the list).
 // Swipe right -> onRight(row) (star), swipe left -> onLeft(row) (read).
 export function rowSwipe(list, { onLeft, onRight }) {
