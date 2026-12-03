@@ -2,6 +2,20 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.17.0
+
+- **How long articles are kept, from the app**: Settings → Administration → **Data and backups** (the Backup page,
+  renamed) lets an administrator choose 30, 60, 90 or 180 days, a year or forever, and shows how big the database is
+  and how many articles it holds. A shorter time asks first, then deletes the older articles at once. Starred
+  articles and those saved for later stay as before. `RETENTION_DAYS` in `.env` is now only the starting value:
+  nothing to change when updating.
+- **Accessibility**: the switches in Settings now say what they turn on to screen readers (they had no name); the
+  chevron that opens a folder is no longer inside the folder's row, where screen readers could not reach it; the
+  cards of the home read their name first, then the number; the "back" button of Settings is named after the page it
+  goes back to, as on screen.
+- **README**: "Coming from another reader" (what an OPML import brings and what it does not) and a short, honest
+  comparison with FreshRSS and Miniflux. The minimum for a Raspberry is now a Pi 5.
+
 ## 1.16.3
 
 - **Pull up to mark all as read, like Reeder**: the list now follows the finger past its end, with resistance,

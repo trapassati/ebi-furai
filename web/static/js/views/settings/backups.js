@@ -1,8 +1,9 @@
-// Backups (administrators): list, copies on WebDAV, restore.
+// Data and backups (administrators): how long articles are kept, the size
+// of the database, backups, copies on WebDAV, restore.
 
 import { locale, t } from '../../i18n.js';
 import { api, del, get, post, put } from '../../api.js';
-import { confirmDialog, formDialog, h, icon, showError, tile, toast } from '../../ui.js';
+import { confirmDialog, formDialog, h, icon, picker, showError, tile, toast } from '../../ui.js';
 import * as offline from '../../offline/index.js';
 import * as motion from '../../motion.js';
 
@@ -151,7 +152,61 @@ export function backupControls() {
   const fromFile = h('button', { class: 'btn btn-plain w-full', onclick: () => fileInput.click() },
     icon('o-arrow-up-tray', 'w-5 h-5'), t('Restore from a file…'));
   load();
-  return h('div', { class: 'flex flex-col gap-3' }, info, list, make, fromFile, fileInput, davBox);
+  return h('div', { class: 'flex flex-col gap-3' }, storageControls(),
+    h('div', { class: 'group-label', text: t('Backups') }), info, list, make, fromFile, fileInput, davBox);
+}
+
+const RETENTION = [30, 60, 90, 180, 365, 0];
+const daysLabel = (d) => (d === 0 ? t('Forever') : d === 365 ? t('1 year') : t('{0} days', d));
+const countFmt = (n) => n.toLocaleString(locale);
+
+// How long articles are kept (for every user) and how much the database
+// takes. Starred articles and those saved for later stay whatever their age.
+function storageControls() {
+  const box = h('div', { class: 'flex flex-col gap-3' });
+  const paint = (st) => {
+    const options = [...new Set([...RETENTION, st.retention_days])]
+      .sort((a, b) => (a || Infinity) - (b || Infinity))
+      .map((d) => ({ value: d, label: daysLabel(d) }));
+    const keep = picker({ title: t('Keep articles for'), value: st.retention_days, options });
+    keep.classList.add('retention-pick');
+    keep.setAttribute('aria-label', `${t('Keep articles for')}: ${daysLabel(st.retention_days)}`);
+    keep.addEventListener('change', () => change(st, Number(keep.value), keep));
+    box.replaceChildren(
+      h('div', { class: 'group-label', text: t('Articles') }),
+      h('div', { class: 'group px-4' },
+        h('div', { class: 'switch-row' },
+          h('div', { class: 'min-w-0' },
+            h('div', { class: 'text-[1rem]', text: t('Keep articles for') }),
+            h('div', { class: 'text-[0.75rem] text-muted', text: t('For every user. Starred articles and those saved for later are never deleted.') })),
+          keep),
+        h('div', { class: 'switch-row storage-row' },
+          h('div', { class: 'min-w-0' },
+            h('div', { class: 'text-[1rem]', text: t('Database') }),
+            h('div', { class: 'text-[0.75rem] text-muted', text: t('{0} articles, {1} kept forever', countFmt(st.articles), countFmt(st.kept)) })),
+          h('span', { class: 'storage-size tabular-nums', text: sizeFmt(st.db_bytes) }))),
+      h('div', { class: 'text-[0.8125rem] text-muted px-1', text: t('The space freed by deleted articles is used again for new ones: the file does not get smaller.') }));
+  };
+  // A shorter time deletes the older articles now: ask first.
+  const change = async (st, days, keep) => {
+    const shorter = days !== 0 && (st.retention_days === 0 || days < st.retention_days);
+    if (shorter) {
+      const ok = await confirmDialog({
+        title: t('Delete the articles older than {0}?', daysLabel(days).toLowerCase()),
+        message: t('They are deleted now, for every user, and cannot be recovered. Starred articles and those saved for later stay.'),
+        okLabel: t('Delete'), destructive: true, icon: 'o-trash',
+      });
+      if (!ok) { paint(st); return; }
+    }
+    keep.disabled = true;
+    try {
+      const next = await put('/api/admin/storage', { retention_days: days });
+      paint(next);
+      toast(next.deleted ? t('{0} old articles deleted', countFmt(next.deleted)) : t('Saved'));
+    } catch (e) { showError(e); paint(st); }
+  };
+  get('/api/admin/storage').then(paint).catch(showError);
+  return box;
 }
 
 // Restoring replaces every account, feed and article with the backup's.

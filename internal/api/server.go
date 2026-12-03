@@ -191,6 +191,8 @@ func (s *Server) Routes() http.Handler {
 				r.Get("/websub", s.handleWebSubStatus)
 				r.Post("/websub/retry", s.handleWebSubRetry)
 				r.Get("/update", s.handleUpdate)
+				r.Get("/storage", s.handleStorage)
+				r.Put("/storage", s.handleSetRetention)
 				r.Get("/backups", s.handleListBackups)
 				r.Post("/backups", s.handleCreateBackup)
 				r.Get("/backups/{name}", s.handleDownloadBackup)
