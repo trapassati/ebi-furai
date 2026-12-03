@@ -136,12 +136,20 @@ func (f *Fetcher) dispatch(ctx context.Context, jobs chan<- *store.FetchFeed) {
 	}
 }
 
+// cutoff is the publication time before which articles are not kept: the
+// days chosen in the app, or RETENTION_DAYS until an administrator chooses.
+// 0 keeps everything.
+func (f *Fetcher) cutoff() int64 {
+	return store.RetentionCutoff(f.store.RetentionDays(f.cfg.RetentionDays))
+}
+
 func (f *Fetcher) maintenance() {
-	cutoff := time.Now().AddDate(0, 0, -f.cfg.RetentionDays).Unix()
-	if n, err := f.store.Cleanup(cutoff); err != nil {
-		slog.Error("cleanup", "err", err)
-	} else if n > 0 {
-		slog.Info("cleanup", "deleted", n)
+	if cutoff := f.cutoff(); cutoff > 0 {
+		if n, err := f.store.Cleanup(cutoff); err != nil {
+			slog.Error("cleanup", "err", err)
+		} else if n > 0 {
+			slog.Info("cleanup", "deleted", n)
+		}
 	}
 	if err := f.store.PurgeExpiredSessions(); err != nil {
 		slog.Error("purge sessions", "err", err)
@@ -307,7 +315,7 @@ func (f *Fetcher) fetchFeed(ctx context.Context, feed *store.FetchFeed) error {
 			siteURL = ""
 		}
 	}
-	cutoff := time.Now().AddDate(0, 0, -f.cfg.RetentionDays).Unix()
+	cutoff := f.cutoff()
 	// Sanitizing and ad filtering are the expensive part: skip the items
 	// already stored (most of them on every poll).
 	known, err := f.store.KnownGUIDs(feed.ID)

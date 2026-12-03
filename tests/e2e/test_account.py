@@ -159,5 +159,46 @@ def restore(browser):
     check(not pg.errors, "no page errors")
 
 
+def keep_articles(browser):
+    """Data and backups: the database size is shown; a shorter time asks
+    first, then deletes the older articles at once, starred ones stay."""
+    old = int(time.time()) - 200 * 86400
+    feed = sql("SELECT id FROM feeds ORDER BY id LIMIT 1")[0][0]
+    uid = sql("SELECT id FROM users WHERE username = 'admin'")[0][0]
+    with db() as c:
+        for g, star in (("extra-old-1", 0), ("extra-old-2", 1)):
+            c.execute("""INSERT INTO articles(feed_id, user_id, guid_hash, url, title, author, content, preview, thumbnail,
+                         published_at, fetched_at, read, starred) VALUES(?, ?, ?, ?, ?, '', '', '', '', ?, ?, 1, ?)""",
+                      (feed, uid, g, "https://example.com/" + g, g, old, old, star))
+    try:
+        pg = login(context(browser))
+        pg.click("button[aria-label=Impostazioni]")
+        pg.wait_for_timeout(700)
+        settings_page(pg, "backup")
+        pg.wait_for_selector(".storage-size")
+        check("MB" in pg.inner_text(".storage-size") or "KB" in pg.inner_text(".storage-size"), "the size of the database is shown")
+        check("90 giorni" in pg.inner_text(".retention-pick"), "90 days by default (RETENTION_DAYS)")
+        pg.click(".retention-pick")
+        pg.locator(".sheet .row-btn:has-text('30 giorni')").last.click()
+        pg.click(".confirm button:has-text('Annulla')")
+        pg.wait_for_timeout(500)
+        check(sql("SELECT COUNT(*) FROM articles WHERE guid_hash LIKE 'extra-old-%'")[0][0] == 2, "cancelled: nothing deleted")
+        check("90 giorni" in pg.inner_text(".retention-pick"), "cancelled: the choice goes back")
+        pg.click(".retention-pick")
+        pg.locator(".sheet .row-btn:has-text('30 giorni')").last.click()
+        pg.click(".confirm button:has-text('Elimina')")
+        pg.wait_for_timeout(800)
+        left = [r[0] for r in sql("SELECT guid_hash FROM articles WHERE guid_hash LIKE 'extra-old-%'")]
+        check(left == ["extra-old-2"], "the old article went at once, the starred one stayed")
+        check(sql("SELECT value FROM settings WHERE key = 'retention_days'") == [("30",)], "the choice is saved")
+        pg.click(".retention-pick")
+        pg.locator(".sheet .row-btn:has-text('Per sempre')").last.click()
+        pg.wait_for_timeout(800)
+        check(sql("SELECT value FROM settings WHERE key = 'retention_days'") == [("0",)], "forever needs no confirmation")
+        check(not pg.errors, "no page errors")
+    finally:
+        sql("DELETE FROM settings WHERE key = 'retention_days'")
+
+
 if __name__ == "__main__":
-    run(two_step_verification, backups, delete_backup_and_webdav, restore)
+    run(two_step_verification, backups, keep_articles, delete_backup_and_webdav, restore)

@@ -46,6 +46,7 @@ var it = map[string]string{
 	"the hours between two alerts must be between 1 and 24":                     "le ore tra due avvisi devono essere tra 1 e 24",
 	"and more":                                        "e altri",
 	"backup not found":                                "backup non trovato",
+	"articles are kept from 7 to 3650 days, or forever": "gli articoli si tengono da 7 a 3650 giorni, oppure per sempre",
 	"backups are off (BACKUPS=false)":                 "i backup sono disattivati (BACKUPS=false)",
 	"cannot read the address: %s":                     "impossibile leggere l'indirizzo: %s",
 	"choose a feed or a folder":                       "scegli un feed o una cartella",

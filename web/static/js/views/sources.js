@@ -148,11 +148,12 @@ function deckCard(src, iconName, tone, name, count, label, cls = '') {
   return h('button', {
     class: 'deck-card' + (cls ? ' ' + cls : '') + (isSelected(src) ? ' selected' : ''),
     dataset: { sel: src },
-    'aria-label': count === null ? name : `${name}, ${label}`,
     onclick: () => ctx.selectSource(src),
   },
-  h('div', { class: 'deck-top' }, tile(iconName, tone), count === null ? null : h('span', { class: 'deck-num', dataset: { src }, text: String(count) })),
-  h('div', { class: 'deck-name', text: name }));
+  // The number is read after the name, with its words ("Unread, 12 articles to read").
+  h('div', { class: 'deck-top' }, tile(iconName, tone), count === null ? null : h('span', { class: 'deck-num', 'aria-hidden': 'true', dataset: { src }, text: String(count) })),
+  h('div', { class: 'deck-name', text: name }),
+  count === null ? null : h('span', { class: 'sr-only deck-label', text: `, ${label}` }));
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -203,8 +204,10 @@ function feedRow(feed, nested, max) {
 function folderRow(folder, max) {
   const src = 'folder:' + folder.id;
   const open = state.expanded.has(folder.id);
+  // The chevron sits beside the row, not inside it: a button inside a
+  // role="button" is hidden from screen readers.
   const toggle = h('button', {
-    class: 'icon-btn -mr-2', 'aria-label': open ? t('Close folder') : t('Open folder'), 'aria-expanded': String(open),
+    class: 'icon-btn folder-toggle', dataset: { for: src }, 'aria-label': open ? t('Close folder') : t('Open folder'), 'aria-expanded': String(open),
     onclick: (e) => {
       e.stopPropagation();
       const nestedRows = () => content.querySelectorAll(`[data-folder="${folder.id}"] .feed-row.nested`);
@@ -228,10 +231,9 @@ function folderRow(folder, max) {
     onclick: () => { if (!row.dataset.longpress) ctx.selectSource(src); },
   },
   tile(open ? 'o-folder-open' : 'o-folder', 'aurora'),
-  rowBody(folder.name, folder.unread, (folder.unread / max) * 100, '--k-purple', meta, false),
-  toggle);
+  rowBody(folder.name, folder.unread, (folder.unread / max) * 100, '--k-purple', meta, false));
   longPress(row, () => folderMenu(folder));
-  const wrap = h('div', { dataset: { folder: folder.id } }, row);
+  const wrap = h('div', { dataset: { folder: folder.id } }, h('div', { class: 'folder-line' }, row, toggle));
   if (open) folder.feeds.forEach((f) => wrap.append(feedRow(f, true, max)));
   return wrap;
 }
@@ -258,11 +260,17 @@ export function renderSources() {
 // focusPath names the focused element by its row and its place in it, to
 // find the same element after a redraw.
 function focusPath(el) {
+  if (el.classList.contains('folder-toggle')) return { toggle: el.dataset.for };
   const row = el.closest('[data-key]');
   if (!row) return null;
   return { key: row.dataset.key, self: el === row, idx: [...row.querySelectorAll('button')].indexOf(el) };
 }
-function refocus({ key, self, idx }) {
+function refocus({ key, self, idx, toggle }) {
+  if (toggle) {
+    const btn = content.querySelector(`.folder-toggle[data-for="${CSS.escape(toggle)}"]`);
+    if (btn) btn.focus({ preventScroll: true });
+    return;
+  }
   const row = content.querySelector(`[data-key="${CSS.escape(key)}"]`);
   if (!row) return;
   const el = self ? row : row.querySelectorAll('button')[idx];

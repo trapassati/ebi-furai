@@ -32,7 +32,7 @@
 </p>
 
 Ebi Furai is one small server (a single Go binary with SQLite) and an installable web app. You run it on
-your own machine: a home server, a Raspberry Pi, a NAS, a VPS. Your feeds, your reading and your accounts
+your own machine: a home server, a Raspberry Pi 5, a NAS, a VPS. Your feeds, your reading and your accounts
 stay there.
 
 The interface is in **English and Italian**, chosen from the device's language.
@@ -66,15 +66,17 @@ The interface is in **English and Italian**, chosen from the device's language.
 - **Safe by default**: argon2id passwords, CSRF tokens, rate-limited sign-in, sanitized HTML, a strict
   Content-Security-Policy, SSRF protection for every outgoing request, images proxied through the server.
 - **Automatic backups** of the database, daily, downloadable and restorable from the app, with copies on a WebDAV
-  server (Nextcloud, a NAS…) if you like.
+  server (Nextcloud, a NAS…) if you like. How long articles are kept is chosen in the app too, where the size of
+  the database is shown.
 
 ## Install
 
-You need a machine that is on most of the time. Pick one of these; neither needs any compiling.
+You need a Linux machine that is on most of the time, `amd64` or `arm64`: a Raspberry Pi 5 or anything faster.
+Pick one of these; neither needs any compiling.
 
 ### With Docker (recommended)
 
-Docker Engine with the Compose plugin, on Linux `amd64` or `arm64` (Raspberry Pi 4/5, most NAS).
+Docker Engine with the Compose plugin, on Linux `amd64` or `arm64` (Raspberry Pi 5, most NAS).
 
 ```sh
 mkdir ebi-furai && cd ebi-furai
@@ -158,6 +160,28 @@ starred articles in sync with the web app: Reeder, NetNewsWire, ReadKit, FeedMe,
 Apps see the same articles as the web app (not the ones hidden by filters; duplicates only once) and load the
 pictures straight from the sites, not through the image proxy.
 
+## Coming from another reader
+
+1. In the old reader, export your feeds as **OPML** (FreshRSS, Miniflux, Feedly, Inoreader, NetNewsWire, Reeder
+   and almost every other reader can).
+2. In Ebi Furai: Settings → Feeds → **Import OPML**. Folders come along; feeds already there are skipped.
+
+What comes along is the list of feeds and their folders. Read and starred articles, saved pages and filters stay
+in the old reader: Ebi Furai starts from what the feeds publish now. You can export your own OPML the same way at
+any time, so leaving is as easy as arriving.
+
+### How it compares
+
+Ebi Furai is not the only self-hosted reader, and the others are good. In short:
+
+- **FreshRSS** (PHP) has a large catalogue of extensions and themes, and works with MySQL or PostgreSQL as well as
+  SQLite. A good choice if you read mostly on a computer or want to extend it.
+- **Miniflux** (Go, PostgreSQL) is deliberately minimal and fast, with many integrations to send articles to other
+  services. A good choice if you like a plain, text-first interface.
+- **Ebi Furai** is made to be used as an app, mostly on iPhone and iPad: offline reading, push notifications and the
+  badge, swipe gestures, a desktop layout that behaves like a Mac app, everything in one binary with SQLite. If you
+  prefer a native app, all three speak the Google Reader API, so Reeder or NetNewsWire work with any of them.
+
 ## Read later
 
 Pages saved for later end up in the **Read later** collection, with their text extracted and ready to read,
@@ -190,7 +214,7 @@ Every setting is optional. With Docker they go in `.env`; with the service in
 | `TZ` | system zone | time zone for "Today" and notification times, e.g. `Europe/Rome` |
 | `REFRESH_INTERVAL` | `20m` | how often feeds are refreshed (at least `5m`); each user can choose their own |
 | `FETCH_WORKERS` | `4` | feeds downloaded at once |
-| `RETENTION_DAYS` | `90` | older articles are deleted (starred ones stay) |
+| `RETENTION_DAYS` | `90` | older articles are deleted (starred ones stay); only the starting value: once an administrator chooses in Settings → Administration → Data and backups, the app's choice applies |
 | `IMAGE_PROXY` | `true` | article images go through the server |
 | `AD_FILTER_LISTS` | EasyList + EasyList Italia | `https://` filter lists, comma separated |
 | `VAPID_SUBJECT` | the app's address | contact for the push services (`mailto:` or `https://`) |
@@ -229,15 +253,15 @@ other users are not named there.
 ## Backups and restore
 
 The server saves a compressed copy of the database every day, keeping the last 7 days and 4 weeks. Administrators
-see them in **Settings → Backup**, where they can make one now and download it. A backup contains every account
+see them in **Settings → Administration → Data and backups**, where they can make one now and download it. A backup contains every account
 and the feed passwords: keep it somewhere safe, and copy it away from the server now and then.
 
-To keep **copies elsewhere**, in Settings → Backup choose "Copy to a WebDAV server" and give the address of a
+To keep **copies elsewhere**, in the same page choose "Copy to a WebDAV server" and give the address of a
 folder (Nextcloud: `https://YOUR-CLOUD/remote.php/dav/files/USER/Backups/ebi-furai/`), a username and a password
 (an app password, where the server has them). Every backup is copied there and the same days and weeks are kept.
 The copies hold every account: use a server you trust. Backups can also be deleted from the list, one by one.
 
-To **restore**, in Settings → Backup tap the restore button next to a backup, or "Restore from a file…" for one
+To **restore**, in Settings → Administration → Data and backups tap the restore button next to a backup, or "Restore from a file…" for one
 you downloaded (also from another Ebi Furai installation), and confirm with your password. The file is checked
 first; then the current database is saved as a new backup (to go back if needed), the server restarts with the
 restored one, and every device signs in again. The whole database is replaced: every account, feed and article.

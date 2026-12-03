@@ -417,8 +417,33 @@ export function picker({ options, value, title = t('Choose') }) {
   return el;
 }
 
+// A switch has no text of its own: once it is on the page it takes its name
+// from the first line of its row ("Lettura continua"), and the line under it
+// as description, so screen readers say what it turns on.
+let switchIds = 0;
+let switchWatch = null;
+function nameSwitches(root) {
+  root.querySelectorAll('.switch:not([aria-label]):not([aria-labelledby])').forEach((el) => {
+    const row = el.closest('.switch-row');
+    const text = row && [...row.children].find((c) => c !== el && !c.contains(el) && c.textContent.trim());
+    if (!text) return;
+    const lines = text.children.length ? [...text.children] : [text];
+    const ids = lines.map((l) => { if (!l.id) l.id = 'sw-' + (++switchIds); return l.id; });
+    el.setAttribute('aria-labelledby', ids[0]);
+    if (ids.length > 1) el.setAttribute('aria-describedby', ids.slice(1).join(' '));
+  });
+}
+function watchSwitches() {
+  if (switchWatch) return;
+  switchWatch = new MutationObserver((list) => {
+    for (const m of list) m.addedNodes.forEach((n) => { if (n.nodeType === 1) nameSwitches(n.parentElement || n); });
+  });
+  switchWatch.observe(document.body, { childList: true, subtree: true });
+}
+
 // toggleSwitch(checked) -> button[role=switch]; el.checked holds the state.
 export function toggleSwitch(checked = false) {
+  watchSwitches();
   const el = h('button', { type: 'button', class: 'switch', role: 'switch' });
   const set = (v) => { el.checked = !!v; el.setAttribute('aria-checked', String(!!v)); };
   set(checked);

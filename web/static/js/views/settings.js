@@ -71,7 +71,7 @@ export function openSettings(ctx) {
   const adminPages = admin ? [
     { id: 'users', label: t('Users'), icon: 'o-users', tone: 'indigo', body: () => [usersBox,
       h('button', { class: 'btn btn-primary w-full mt-4', onclick: () => createUser(usersBox) }, icon('o-user-plus', 'w-5 h-5'), t('New user'))] },
-    { id: 'backup', label: 'Backup', icon: 'o-circle-stack', tone: 'mint', body: () => [backupControls()] },
+    { id: 'backup', label: t('Data and backups'), icon: 'o-circle-stack', tone: 'mint', body: () => [backupControls()] },
     { id: 'ads', label: t('Ad filter'), icon: 'o-no-symbol', tone: 'sunset', body: () => [adControls(true)] },
     { id: 'websub', label: t('Real time'), icon: 'o-bolt', tone: 'sunset', body: () => [websubControls()] },
   ] : [];
@@ -236,7 +236,7 @@ export function openSettings(ctx) {
   // ---- narrow: the list, and pages slide in over it, one per level ----
   const narrow = () => {
     const backLabel = h('span', { class: 'truncate', text: t('Settings') });
-    const back = h('button', { class: 'icon-btn on justify-self-start min-w-0 max-w-full font-medium text-[1.0625rem] settings-back invisible', type: 'button', 'aria-label': t('Back') },
+    const back = h('button', { class: 'icon-btn on justify-self-start min-w-0 max-w-full font-medium text-[1.0625rem] settings-back invisible', type: 'button' },
       icon('o-chevron-left', 'w-5 h-5 flex-none'), backLabel);
     const title = h('div', { class: 'text-center sheet-title truncate min-w-0', text: t('Settings') });
     const header = h('div', { class: 'settings-bar px-2 h-14 bg-bg z-10 settings-head' },
