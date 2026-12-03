@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.17.0
 
 - **How long articles are kept, from the app**: Settings → Administration → **Data and backups** (the Backup page,
   renamed) lets an administrator choose 30, 60, 90 or 180 days, a year or forever, and shows how big the database is
