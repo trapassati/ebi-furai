@@ -2,6 +2,10 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.17.2
+
+- **Back to the look of 1.17.0**: the Liquid Glass changes of 1.17.1 are withdrawn, all of them.
+
 ## 1.17.1
 
 - **Closer to Liquid Glass (iOS, iPadOS and macOS 26)**:
