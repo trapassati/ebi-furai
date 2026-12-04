@@ -2,6 +2,20 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.17.1
+
+- **Closer to Liquid Glass (iOS, iPadOS and macOS 26)**:
+  - on iPad the sidebar floats as a glass panel, away from the edges of the screen, as on the Mac;
+  - glass only for the controls that float above the content: the search field of the home, which scrolls with the
+    page, is now a solid field, and the buttons on the glass sidebar (iPad and Mac) are plain icons, no longer glass
+    on glass;
+  - the content fades and blurs under the bottom controls too, as it already did under the top ones; on iPhone,
+    scrolling down the list shrinks the dock to the chosen filter, and scrolling up (or a tap on it) brings it back;
+  - the sheets of the iPhone follow the curve of the corners of the screen;
+  - on iPhone and iPad the menus of the bar buttons (···, order, a feed's options) grow out of the button, as menus,
+    instead of rising from the bottom as sheets.
+- **iPad**: the arrow that opens a folder no longer covers its count.
+
 ## 1.17.0
 
 - **How long articles are kept, from the app**: Settings → Administration → **Data and backups** (the Backup page,
