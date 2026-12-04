@@ -1445,3 +1445,5 @@ html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .feed-row :is(.progres
 html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .feed-row.selected { background: var(--pad-pick); }
 html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .feed-row.selected .name { font-weight: 600; }
 html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .health-pill { width: calc(100% - calc(20px * var(--ui))); margin: calc(2px * var(--ui)) calc(10px * var(--ui)) calc(6px * var(--ui)); border-radius: 9999px; font-size: 0.875rem; }
+/* the arrow that opens a folder keeps clear of its count */
+html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .folder-line > .feed-row { padding-right: calc(46px * var(--ui)); }
