@@ -340,6 +340,24 @@
   .seg-btn.on { background: var(--glass-tint); color: var(--c-accent); }
   .dock-pad { height: calc(var(--safe-bottom) + calc(92px * var(--ui))); }
   .dock-nav { display: none; }
+  /* scroll edge at the bottom too: content fades and blurs under the dock */
+  .dock::before {
+    content: ""; position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none;
+    bottom: calc(-1 * max(calc(var(--safe-bottom) - calc(6px * var(--ui))), calc(12px * var(--ui))));
+    height: calc(var(--safe-bottom) + calc(110px * var(--ui)));
+    background: linear-gradient(0deg, var(--edge-fade) 0%, var(--edge-fade) 40%, transparent 100%);
+    -webkit-backdrop-filter: blur(calc(6px * var(--ui))); backdrop-filter: blur(calc(6px * var(--ui)));
+    -webkit-mask-image: linear-gradient(0deg, #000 50%, transparent 100%); mask-image: linear-gradient(0deg, #000 50%, transparent 100%);
+  }
+  /* iPhone: scrolling down the list, the dock shrinks to the chosen filter
+     (as a tab bar in iOS 26); scrolling up or tapping it brings it back */
+  body[data-cols="1"] .dock :is(.gbtn, .dock-group, .seg-btn) {
+    transition: width 260ms cubic-bezier(.3, .9, .3, 1), height 260ms cubic-bezier(.3, .9, .3, 1), padding 260ms, opacity 200ms, background-color 200ms, color 200ms, transform 160ms cubic-bezier(.3, 1.5, .5, 1);
+  }
+  body[data-cols="1"] .dock.compact .gbtn { width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); }
+  body[data-cols="1"] .dock.compact .dock-group { height: calc(44px * var(--ui)); }
+  body[data-cols="1"] .dock.compact .seg-btn:not(.on) { width: 0; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+  body[data-cols="1"] .dock.compact .seg-btn.on { width: calc(52px * var(--ui)); height: calc(36px * var(--ui)); }
 
   @media (pointer: coarse) and (min-width: 820px) and (min-height: 560px) and (max-height: 700px) and (orientation: landscape) {
     .dock {
@@ -357,6 +375,7 @@
     body:not([data-view="sources"]) #pane-list .pane-scroll { padding-left: calc(76px * var(--ui)); }
     body[data-view="sources"] #pane-list .pane-scroll { padding-right: calc(76px * var(--ui)); }
     .dock-pad, .reader-pad { height: calc(var(--safe-bottom) + calc(24px * var(--ui))); }
+    .dock::before { display: none; }
   }
 
 
@@ -387,15 +406,15 @@
   .search-pill { position: relative; display: block; margin: calc(18px * var(--ui)) calc(20px * var(--ui)) 0; }
   .search-pill input {
     -webkit-appearance: none; appearance: none; width: 100%; height: calc(48px * var(--ui)); border-radius: 9999px; border: 0; outline: none;
-    background: var(--glass-sheen), var(--glass-fill); color: var(--c-fg); padding: 0 calc(52px * var(--ui)) 0 calc(20px * var(--ui)); font-size: 0.9375rem;
-    -webkit-backdrop-filter: blur(calc(24px * var(--ui))) saturate(1.9); backdrop-filter: blur(calc(24px * var(--ui))) saturate(1.9);
-    box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-line), var(--glass-shadow);
+    /* a solid field: it scrolls with the content, and glass is only for
+       the controls floating above it */
+    background: color-mix(in srgb, var(--c-fg) 7%, transparent); color: var(--c-fg); padding: 0 calc(52px * var(--ui)) 0 calc(20px * var(--ui)); font-size: 0.9375rem;
     transition: box-shadow 140ms, background-color 140ms;
   }
   .search-pill input::placeholder { color: var(--c-muted); }
-  .search-pill input:focus { box-shadow: inset 0 1px 0 var(--glass-rim), 0 0 0 calc(2px * var(--ui)) var(--c-accent), var(--glass-shadow); }
+  .search-pill input:focus { box-shadow: 0 0 0 calc(2px * var(--ui)) var(--c-accent); }
   .search-pill input::-webkit-search-decoration, .search-pill input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
-  .search-pill button { position: absolute; right: calc(2px * var(--ui)); top: calc(2px * var(--ui)); width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: var(--c-fg); }
+  .search-pill button { position: absolute; right: calc(2px * var(--ui)); top: calc(2px * var(--ui)); width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); border-radius: 9999px; display: flex; align-items: center; justify-content: center; color: var(--c-muted); }
   .search-pill svg { width: calc(21px * var(--ui)); height: calc(21px * var(--ui)); }
 
   /* ---- smart feed cards (2x2 grid) ---- */
@@ -702,7 +721,8 @@
     position: absolute; left: calc(8px * var(--ui)); right: calc(8px * var(--ui)); bottom: calc(8px * var(--ui)); pointer-events: auto;
     background: var(--glass-sheen), var(--glass-fill-strong); color: var(--c-fg);
     -webkit-backdrop-filter: blur(calc(30px * var(--ui))) saturate(1.8); backdrop-filter: blur(calc(30px * var(--ui))) saturate(1.8);
-    border-radius: calc(34px * var(--ui)); max-height: 88vh; overflow-y: auto; overscroll-behavior: contain;
+    /* concentric with the corners of the screen (about 55 points) at 8 points from its edges */
+    border-radius: calc(47px * var(--ui)); max-height: 88vh; overflow-y: auto; overscroll-behavior: contain;
     padding-bottom: calc(max(var(--safe-bottom) - calc(8px * var(--ui)), 0px) + calc(12px * var(--ui)));
     box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-line), 0 calc(-10px * var(--ui)) calc(40px * var(--ui)) rgb(11 16 32 / 0.22);
   }
@@ -991,10 +1011,10 @@
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    .glass, .search-pill input, .sheet { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-    .glass, .search-pill input { background: var(--c-raise) !important; }
+    .glass, .sheet, .menu { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    .glass, .menu { background: var(--c-raise) !important; }
     .sheet { background: var(--c-bg) !important; }
-    .bar::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--c-bg); -webkit-mask-image: none; mask-image: none; }
+    .bar::before, .dock::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--c-bg); -webkit-mask-image: none; mask-image: none; }
   }
   /* Increase Contrast: visible outlines on controls and cards */
   @media (prefers-contrast: more) {
@@ -1089,6 +1109,9 @@ html.desk body {
 .desk #pane-sources > .bar::before { display: none; }
 .desk body[data-cols="3"][data-sidebar="hidden"] #pane-sources { padding: 0; }
 .desk body[data-cols="3"][data-sidebar="hidden"] #pane-sources::before { display: none; }
+/* no glass on glass: the buttons on the glass sidebar are plain icons */
+.desk #pane-sources > .bar .gbtn.glass { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--c-muted); }
+.desk #pane-sources > .bar .gbtn.glass:not(:disabled):hover { background: var(--c-hover); color: var(--c-fg); }
 
 .desk .home-head { padding: calc(2px * var(--ui)) calc(18px * var(--ui)) 0; }
 .desk .home-title { font-size: 1.375rem; gap: calc(8px * var(--ui)); }
@@ -1153,6 +1176,7 @@ html.desk body {
 .desk #pane-sources .bar-small-title { padding-left: calc(6px * var(--ui)); }
 .desk .dock { position: static; padding: 0; gap: calc(8px * var(--ui)); flex: none; pointer-events: auto; }
 .desk .dock-nav { display: none; }
+.desk .dock::before { display: none; }
 .desk .gbtn, .desk .dock .gbtn { width: var(--dk-ctl); height: var(--dk-ctl); }
 .desk .gbtn svg { width: calc(18px * var(--ui)); height: calc(18px * var(--ui)); }
 .desk .dock-group, .desk .dock-group.wide { height: var(--dk-ctl); padding: 0 calc(3px * var(--ui)); gap: 0; flex: none; max-width: none; margin: 0; }
@@ -1362,6 +1386,22 @@ html.desk[data-theme="dark"] .backdrop:has(+ .settings-sheet) { background: rgb(
 .menu-item:disabled { opacity: 0.4; cursor: default; }
 .menu-check { width: calc(16px * var(--ui)); height: calc(16px * var(--ui)); color: var(--c-accent); flex: none; }
 .menu-item:focus .menu-check { color: inherit; }
+/* iPhone and iPad: a menu opened from a button of the bars grows out of
+   it, in glass and sized for a finger (desk.js, popoverMenu) */
+.menu.touch {
+  min-width: calc(250px * var(--ui)); max-width: min(calc(340px * var(--ui)), calc(100vw - 16px)); padding: calc(8px * var(--ui)); border-radius: calc(28px * var(--ui));
+  background: var(--glass-sheen), var(--glass-fill-strong);
+  box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-line), 0 calc(18px * var(--ui)) calc(44px * var(--ui)) calc(-12px * var(--ui)) rgb(5 8 18 / 0.35);
+}
+.menu.touch .menu-title { font-size: 0.8125rem; padding: calc(8px * var(--ui)) calc(12px * var(--ui)) calc(6px * var(--ui)); }
+.menu.touch .menu-msg { font-size: 0.8125rem; padding: 0 calc(12px * var(--ui)) calc(8px * var(--ui)); }
+.menu.touch .menu-item { min-height: calc(46px * var(--ui)); gap: calc(12px * var(--ui)); padding: calc(5px * var(--ui)) calc(12px * var(--ui)) calc(5px * var(--ui)) calc(8px * var(--ui)); border-radius: calc(20px * var(--ui)); font-size: 1.0625rem; transition: background-color 120ms; }
+.menu.touch .menu-item:focus { background: none; color: var(--c-fg); }
+.menu.touch .menu-item.danger:focus { color: var(--c-danger); }
+.menu.touch .menu-item:focus-visible { background: var(--c-hover); }
+.menu.touch .menu-item:active { background: var(--c-hover); }
+.menu.touch .menu-item:focus .menu-check { color: var(--c-accent); }
+.menu.touch .menu-check { width: calc(20px * var(--ui)); height: calc(20px * var(--ui)); }
 .tooltip {
   position: fixed; z-index: 80; pointer-events: none; display: flex; align-items: center; gap: calc(8px * var(--ui));
   padding: calc(5px * var(--ui)) calc(10px * var(--ui)); border-radius: 9999px; white-space: nowrap;
@@ -1445,3 +1485,41 @@ html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .feed-row :is(.progres
 html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .feed-row.selected { background: var(--pad-pick); }
 html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .feed-row.selected .name { font-weight: 600; }
 html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .health-pill { width: calc(100% - calc(20px * var(--ui))); margin: calc(2px * var(--ui)) calc(10px * var(--ui)) calc(6px * var(--ui)); border-radius: 9999px; font-size: 0.875rem; }
+
+/* ---- iPad: the sidebar floats as a glass panel, as on the Mac and in
+   iPadOS 26, with the controls on it as plain icons (no glass on glass) ---- */
+html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) {
+  background:
+    radial-gradient(70vw 70vh at -10% -10%, color-mix(in srgb, #7b5cff 20%, transparent), transparent 70%),
+    radial-gradient(60vw 60vh at 110% 110%, color-mix(in srgb, var(--c-accent) 12%, transparent), transparent 70%),
+    var(--c-bg);
+}
+html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) :is(#app, #pane-sources, #pane-list) { background: transparent; }
+html:not(.desk) body:is([data-cols="3"], [data-cols="2"][data-view="sources"]) #pane-sources {
+  --pad-inset: calc(10px * var(--ui));
+  --pad-r: calc(26px * var(--ui));
+  padding: calc(var(--safe-top) + var(--pad-inset)) 0 calc(var(--safe-bottom) + var(--pad-inset)) calc(var(--safe-left) + var(--pad-inset));
+  border-right-width: 0 !important;
+}
+html:not(.desk) body:is([data-cols="3"], [data-cols="2"][data-view="sources"]) #pane-sources::before {
+  content: ""; position: absolute; z-index: 0; border-radius: var(--pad-r);
+  inset: calc(var(--safe-top) + var(--pad-inset)) 0 calc(var(--safe-bottom) + var(--pad-inset)) calc(var(--safe-left) + var(--pad-inset));
+  background: var(--glass-sheen), var(--glass-fill);
+  -webkit-backdrop-filter: blur(calc(30px * var(--ui))) saturate(1.8); backdrop-filter: blur(calc(30px * var(--ui))) saturate(1.8);
+  box-shadow: inset 0 1px 0 var(--glass-rim), inset 0 0 0 1px var(--glass-line), var(--glass-shadow);
+}
+html:not(.desk) body:is([data-cols="3"], [data-cols="2"][data-view="sources"]) #pane-sources > .pane-scroll {
+  z-index: 1; border-radius: var(--pad-r); padding-top: calc(60px * var(--ui));
+}
+html:not(.desk) body:is([data-cols="3"], [data-cols="2"][data-view="sources"]) #pane-sources > .bar {
+  top: calc(var(--safe-top) + var(--pad-inset)); left: calc(var(--safe-left) + var(--pad-inset)); padding-top: 0; padding-left: 0;
+  border-radius: var(--pad-r) var(--pad-r) 0 0; overflow: hidden;
+}
+html:not(.desk) body:is([data-cols="3"], [data-cols="2"][data-view="sources"]) #pane-sources > .bar::before { display: none; }
+html:not(.desk) body:is([data-cols="3"], [data-cols="2"][data-view="sources"]) #pane-sources > .bar .gbtn.glass {
+  background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html:not(.desk) body[data-cols="3"][data-sidebar="hidden"] #pane-sources { padding: 0; }
+html:not(.desk) body[data-cols="3"][data-sidebar="hidden"] #pane-sources::before { display: none; }
+/* the folder's arrow keeps clear of its count */
+html:not(.desk) body:is([data-cols="2"], [data-cols="3"]) .folder-line > .feed-row { padding-right: calc(46px * var(--ui)); }

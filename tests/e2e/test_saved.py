@@ -18,7 +18,7 @@ def save_for_later(browser):
 
     # From the app: + → Save a page for later.
     pg.click("button[aria-label=Aggiungi]")
-    pg.click(".sheet button:has-text('Salva una pagina per dopo')")
+    pg.click(".menu button:has-text('Salva una pagina per dopo')")
     pg.fill(".sheet input[name=url]", PAGE)
     pg.click(".sheet button:has-text('Salva')")
     pg.wait_for_selector(".toast:has-text('Salvata, ma non è stato possibile leggere la pagina: indirizzo non consentito')")

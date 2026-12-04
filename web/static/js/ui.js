@@ -2,7 +2,7 @@ import { locale, t } from './i18n.js';
 import { isNetworkError } from './api.js';
 import * as motion from './motion.js';
 import * as sounds from './sounds.js';
-import { isDesk, popoverMenu } from './desk.js';
+import { isDesk, popoverMenu, fromBarButton } from './desk.js';
 
 // DOM helpers, icons, toasts, sheets and dialogs.
 
@@ -368,7 +368,8 @@ export function tile(name, tone = 'sky', size = '') {
 
 // actionSheet({title, message, actions: [{label, icon, tone, destructive, checked, disabled, onSelect}]})
 export function actionSheet({ title, message, actions }) {
-  if (isDesk()) return popoverMenu({ title, message, actions });
+  // a menu from a button of the bars opens as a menu on touch screens too
+  if (isDesk() || fromBarButton()) return popoverMenu({ title, message, actions });
   return new Promise((resolve) => {
     let chosen = null;
     const list = h('div', { class: 'group' },

@@ -60,6 +60,14 @@ function anchorRect() {
   return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width };
 }
 
+// fromBarButton: the menu about to open comes from a button of the bars
+// or the dock (a tap or click just now), not from a long press on a row.
+// On touch screens such a menu grows out of the button, as in iOS 26.
+export function fromBarButton() {
+  if (Date.now() - last.at > 1500 || !last.el || !last.el.isConnected || last.context) return false;
+  return !!last.el.closest('.gbtn, .seg-btn, .gpair .icon-btn, .bar .icon-btn');
+}
+
 // ---- popover menus ----
 
 const openMenus = [];
@@ -71,15 +79,16 @@ export function popoverMenu({ title, message, actions }) {
   return new Promise((resolve) => {
     const anchor = anchorRect();
     const byKeyboard = !anchor || !last.x;
+    const touch = !on;
     const items = actions.map((a) => h('button', {
       type: 'button', role: 'menuitem',
       class: 'menu-item' + (a.destructive ? ' danger' : ''),
       disabled: a.disabled,
     },
-    a.icon ? tile(a.icon, a.destructive ? 'rose' : (a.tone || 'plain'), 'xs') : null,
+    a.icon ? tile(a.icon, a.destructive ? 'rose' : (a.tone || 'plain'), touch ? 'sm' : 'xs') : null,
     h('span', { class: 'flex-1 truncate', text: a.label }),
     a.checked ? icon('o-check', 'menu-check') : null));
-    const menu = h('div', { class: 'menu', role: 'menu', tabindex: '-1' },
+    const menu = h('div', { class: 'menu' + (touch ? ' touch' : ''), role: 'menu', tabindex: '-1' },
       title ? h('div', { class: 'menu-title', text: title }) : null,
       message ? h('div', { class: 'menu-msg', text: message }) : null,
       items);
@@ -103,7 +112,10 @@ export function popoverMenu({ title, message, actions }) {
     menu.style.left = `${Math.round(x)}px`;
     menu.style.top = `${Math.round(y)}px`;
     const below = !anchor || y > anchor.top;
-    menu.style.transformOrigin = `${anchor ? Math.min(Math.max(anchor.left - x, 0), mw) : mw / 2}px ${below ? 0 : mh}px`;
+    // From the button: its middle on touch screens, where the menu grows out of it.
+    const ox = anchor ? (touch && !anchor.point ? anchor.left + anchor.width / 2 : anchor.left) - x : mw / 2;
+    const oy = touch && anchor && !anchor.point ? (anchor.top + anchor.bottom) / 2 - y : (below ? 0 : mh);
+    menu.style.transformOrigin = `${Math.round(Math.min(Math.max(ox, 0), mw))}px ${Math.round(oy)}px`;
 
     let done = false;
     const prevFocus = document.activeElement;
@@ -117,7 +129,7 @@ export function popoverMenu({ title, message, actions }) {
       window.removeEventListener('blur', dismiss);
       catcher.remove();
       const end = () => menu.remove();
-      if (motion.enabled()) window.gsap.to(menu, { opacity: 0, scale: 0.97, duration: 0.12, ease: 'power2.in', onComplete: end });
+      if (motion.enabled()) window.gsap.to(menu, { opacity: 0, scale: touch ? 0.3 : 0.97, duration: touch ? 0.2 : 0.12, ease: 'power2.in', onComplete: end });
       else end();
       // Back to where the keyboard was; after a click, nothing gets a ring.
       if (byKeyboard && prevFocus && prevFocus.focus && !chosen) prevFocus.focus({ preventScroll: true });
@@ -156,7 +168,9 @@ export function popoverMenu({ title, message, actions }) {
     menu.focus({ preventScroll: true });
     // Opened from the keyboard: the first item is ready for the arrows.
     if (byKeyboard) enabledItems()[0]?.focus({ preventScroll: true });
-    if (motion.enabled()) window.gsap.fromTo(menu, { opacity: 0, scale: 0.96, y: below ? -4 : 4 }, { opacity: 1, scale: 1, y: 0, duration: 0.16, ease: 'power2.out', clearProps: 'transform' });
+    if (!motion.enabled()) return;
+    if (touch) window.gsap.fromTo(menu, { opacity: 0, scale: 0.2 }, { opacity: 1, scale: 1, duration: 0.38, ease: 'back.out(1.3)', clearProps: 'transform' });
+    else window.gsap.fromTo(menu, { opacity: 0, scale: 0.96, y: below ? -4 : 4 }, { opacity: 1, scale: 1, y: 0, duration: 0.16, ease: 'power2.out', clearProps: 'transform' });
   });
 }
 
