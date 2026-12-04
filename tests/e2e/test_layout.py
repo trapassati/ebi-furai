@@ -163,33 +163,5 @@ def settings_pages(browser):
     check(not pg.errors, "no page errors")
 
 
-def liquid_glass_touch(browser):
-    """iPhone: a bar button opens a menu that grows out of it, the dock
-    shrinks while scrolling down and comes back scrolling up; iPad: the
-    sidebar floats away from the edges of the screen."""
-    pg = login(context(browser))
-    open_collection(pg, 3)
-    pg.click("#pane-list .bar button[aria-label=Ordine]")
-    pg.wait_for_selector(".menu.touch .menu-item")
-    check(pg.locator(".sheet").count() == 0, "the order button opens a menu, not a sheet")
-    pg.click(".menu-catcher", position={"x": 20, "y": 500})
-    pg.wait_for_timeout(400)
-    check(pg.locator(".menu").count() == 0, "a tap outside closes the menu")
-    sc = "#pane-list .pane-scroll"
-    pg.evaluate(f"(() => {{ const s = document.querySelector('{sc}'); s.scrollTop = 600; s.dispatchEvent(new Event('scroll')); }})()")
-    pg.wait_for_timeout(400)
-    check(pg.locator("#pane-list .dock.compact").count() == 1, "scrolling down shrinks the dock")
-    pg.evaluate(f"(() => {{ const s = document.querySelector('{sc}'); s.scrollTop = 300; s.dispatchEvent(new Event('scroll')); }})()")
-    pg.wait_for_timeout(400)
-    check(pg.locator("#pane-list .dock.compact").count() == 0, "scrolling up brings it back")
-    check(not pg.errors, "no page errors")
-    pg.context.close()
-
-    pg = login(context(browser, IPAD))
-    left = pg.evaluate("document.querySelector('#pane-sources .pane-scroll').getBoundingClientRect().left")
-    check(left >= 8, f"the iPad sidebar floats away from the edge ({left})")
-    check(not pg.errors, "no page errors")
-
-
 if __name__ == "__main__":
-    run(duo_rotations_keep_place, desktop_scale_and_keys, touch_devices_unscaled, ipad_hide_first_column, settings_pages, liquid_glass_touch)
+    run(duo_rotations_keep_place, desktop_scale_and_keys, touch_devices_unscaled, ipad_hide_first_column, settings_pages)

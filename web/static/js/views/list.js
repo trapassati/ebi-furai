@@ -65,7 +65,6 @@ export function mountList(pane, context) {
   pane.append(bar, scroller);
   dockInBar(pane, dock, barSlot);
   collapsingTitle(scroller, smallTitle, () => 40);
-  compactDock(scroller, dock);
   keepPlace(scroller, '.arow');
   setupScrollRead();
   let thumbs = getPrefs().thumbs !== false;
@@ -109,27 +108,6 @@ export function mountList(pane, context) {
     if (entries.some((en) => en.isIntersecting)) loadMore();
   }, { root: scroller, rootMargin: '800px 0px' });
   observer.observe(sentinel);
-}
-
-// iPhone: scrolling down the list, the dock shrinks to the chosen filter;
-// scrolling up, or tapping it, brings it back (a tab bar in iOS 26).
-function compactDock(scroller, dock) {
-  let lastY = 0;
-  const set = (on) => dock.classList.toggle('compact', on);
-  scroller.addEventListener('scroll', () => {
-    const y = scroller.scrollTop;
-    if (document.body.dataset.cols !== '1' || isDesk() || y < 80) set(false);
-    else if (y > lastY + 12) set(true);
-    else if (y < lastY - 12) set(false);
-    else return;
-    lastY = y;
-  }, { passive: true });
-  dock.addEventListener('click', (e) => {
-    if (!dock.classList.contains('compact') || !e.target.closest('.dock-group')) return;
-    e.stopPropagation();
-    e.preventDefault();
-    set(false);
-  }, true);
 }
 
 // The smart collections are themselves filters: on them the dock switches
