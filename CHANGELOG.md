@@ -2,6 +2,10 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.17.3
+
+- **iPad**: the arrow that opens a folder no longer covers its count.
+
 ## 1.17.2
 
 - **Back to the look of 1.17.0**: the Liquid Glass changes of 1.17.1 are withdrawn, all of them.
