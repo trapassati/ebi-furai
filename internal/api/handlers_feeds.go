@@ -178,6 +178,14 @@ func (s *Server) handleAddFeed(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if c.Generated {
+		// The site gives only titles and summaries: the text comes from
+		// the article's page.
+		if err := s.store.SetFeedFullText(uid, id, true); err != nil {
+			storeError(w, err)
+			return
+		}
+	}
 	if ff, err := s.store.FetchFeedByID(uid, id); err == nil {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 40*time.Second)
 		s.fetcher.FetchNow(ctx, []*store.FetchFeed{ff})
@@ -236,6 +244,12 @@ func (s *Server) handleFeedURL(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.SetFeedURL(uid, id, cands[0].URL); err != nil {
 		storeError(w, err)
 		return
+	}
+	if cands[0].Generated && !ff.FullText {
+		if err := s.store.SetFeedFullText(uid, id, true); err != nil {
+			storeError(w, err)
+			return
+		}
 	}
 	if ff, err := s.store.FetchFeedByID(uid, id); err == nil {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 40*time.Second)

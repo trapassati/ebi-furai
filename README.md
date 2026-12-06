@@ -45,6 +45,9 @@ The interface is in **English and Italian**, chosen from the device's language.
 - **YouTube channels as feeds**: paste the address of a channel, a handle (@name), a playlist or a video; new
   videos arrive within seconds, play in the app (from youtube-nocookie.com) and the Shorts
   can be hidden channel by channel.
+- **Sites without a feed**: paste the address anyway. The feed is looked for in the page's links and at the usual
+  paths; when there is none, Ebi Furai builds one from what the site publishes for search engines (the page's
+  structured data and its sitemap) and downloads the full text of each article.
 - **Read later**: save any page from the browser (a bookmarklet) or from the iPhone's share button (a Shortcut);
   its text is kept in its own collection, offline too.
 - **Made for touch**: swipe to star or mark as read, pull to refresh, pull up at the end to mark all as read,

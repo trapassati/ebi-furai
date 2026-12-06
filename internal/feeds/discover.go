@@ -6,7 +6,10 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/mmcdole/gofeed"
@@ -19,6 +22,8 @@ import (
 type Candidate struct {
 	URL   string `json:"url"`
 	Title string `json:"title"`
+	// Generated: the site has no feed, Ebi Furai builds one from its pages.
+	Generated bool `json:"generated,omitempty"`
 }
 
 var (
@@ -40,8 +45,9 @@ func NormalizeURL(raw string) string {
 }
 
 // Discover returns the feed(s) available at raw: the URL itself when it is
-// a feed, otherwise the feeds advertised by the page or found at common
-// paths.
+// a feed, otherwise the feeds advertised by the page, linked from it or
+// found at common paths. A site with none gets a feed built from its pages
+// (pagefeed.go), when they list any article.
 func (f *Fetcher) Discover(ctx context.Context, raw string, cred *Credentials) ([]Candidate, error) {
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
@@ -83,18 +89,116 @@ func (f *Fetcher) Discover(ctx context.Context, raw string, cred *Credentials) (
 		return cands, nil
 	}
 
-	origin := &url.URL{Scheme: final.Scheme, Host: final.Host}
-	for _, p := range []string{"/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml", "/feed.json"} {
-		u := origin.ResolveReference(&url.URL{Path: p}).String()
-		b, fu, _, err := f.get(ctx, u, cred)
-		if err != nil {
-			continue
-		}
-		if feed, err := gofeed.NewParser().Parse(bytes.NewReader(b)); err == nil {
-			return []Candidate{{URL: fu.String(), Title: strings.TrimSpace(feed.Title)}}, nil
+	if c, ok := f.guessFeed(ctx, feedGuesses(body, final), cred); ok {
+		return []Candidate{c}, nil
+	}
+	if cred == nil {
+		gctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		if g, found, err := f.generateFrom(gctx, final, body, nil, 0, time.Time{}); err == nil && found > 0 {
+			title := strings.TrimSpace(g.Title)
+			if title == "" {
+				title = final.Host
+			}
+			return []Candidate{{URL: GeneratedURL(final.String()), Title: title, Generated: true}}, nil
 		}
 	}
 	return nil, ErrNoFeed
+}
+
+// maxGuesses caps the addresses tried when a page advertises no feed.
+const maxGuesses = 16
+
+// feedGuesses lists the addresses where the feed of a page may be: the
+// feed-like links in its body first, then the usual paths of the page's
+// section and of the site (WordPress, Blogger, Ghost, Hugo, Jekyll…).
+func feedGuesses(body []byte, final *url.URL) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(u string) {
+		if !seen[u] && content.IsHTTPURL(u) && len(out) < maxGuesses {
+			seen[u] = true
+			out = append(out, u)
+		}
+	}
+	for _, u := range anchorFeeds(body, final) {
+		add(u)
+	}
+	origin := final.Scheme + "://" + final.Host
+	if dir := scopeOf(final); dir != "/" {
+		for _, p := range []string{"feed", "rss", "feed.xml", "rss.xml", "atom.xml", "index.xml"} {
+			add(origin + dir + p)
+		}
+	}
+	for _, p := range []string{"/feed", "/rss", "/feed.xml", "/rss.xml", "/atom.xml", "/index.xml", "/feed.json", "/?feed=rss2", "/feeds/posts/default", "/index.rss"} {
+		add(origin + p)
+	}
+	return out
+}
+
+// feedHref: an address that looks like a feed. Comment feeds are left out.
+var feedHref = regexp.MustCompile(`(?i)(/feed/?|/rss/?|\.rss|/atom\.xml|/rss\.xml|/feed\.xml|/index\.xml|/feed\.json|[?&]feed=(rss2?|atom)|/feeds/posts/default)$`)
+
+// anchorFeeds returns the feed-like links in the body of a page (an RSS
+// icon in the footer, say), up to 4.
+func anchorFeeds(body []byte, base *url.URL) []string {
+	z := html.NewTokenizer(bytes.NewReader(body))
+	var out []string
+	for len(out) < 4 {
+		tt := z.Next()
+		if tt == html.ErrorToken {
+			break
+		}
+		if tt != html.StartTagToken {
+			continue
+		}
+		name, hasAttr := z.TagName()
+		if string(name) != "a" || !hasAttr {
+			continue
+		}
+		for {
+			k, v, more := z.TagAttr()
+			if string(k) == "href" {
+				u := content.ResolveURL(base, string(v))
+				if content.IsHTTPURL(u) && feedHref.MatchString(u) && !strings.Contains(strings.ToLower(u), "comments/feed") && !slices.Contains(out, u) {
+					out = append(out, u)
+				}
+			}
+			if !more {
+				break
+			}
+		}
+	}
+	return out
+}
+
+// guessFeed tries the addresses, a few at a time, and returns the first
+// one in the list that is a feed.
+func (f *Fetcher) guessFeed(ctx context.Context, guesses []string, cred *Credentials) (Candidate, bool) {
+	found := make([]*Candidate, len(guesses))
+	sem := make(chan struct{}, 4)
+	var wg sync.WaitGroup
+	for i, u := range guesses {
+		sem <- struct{}{}
+		wg.Add(1)
+		go func() {
+			defer func() { <-sem; wg.Done() }()
+			b, fu, _, err := f.get(ctx, u, cred)
+			if err != nil {
+				return
+			}
+			if feed, err := gofeed.NewParser().Parse(bytes.NewReader(b)); err == nil {
+				found[i] = &Candidate{URL: fu.String(), Title: strings.TrimSpace(feed.Title)}
+			}
+		}()
+	}
+	wg.Wait()
+	for _, c := range found {
+		if c != nil {
+			return *c, true
+		}
+	}
+	return Candidate{}, false
 }
 
 func (f *Fetcher) get(ctx context.Context, raw string, cred *Credentials) ([]byte, *url.URL, string, error) {

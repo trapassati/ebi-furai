@@ -89,6 +89,7 @@ var it = map[string]string{
 	"it can no longer be undone":                                   "non si può più annullare",
 	"lists not downloaded: %s":                                     "liste non scaricate: %s",
 	"missing file":                                                 "file mancante",
+	"no articles found on the page":                                "nessun articolo trovato nella pagina",
 	"no feed found at this address":                                "nessun feed trovato a questo indirizzo",
 	"no list downloaded":                                           "nessuna lista scaricata",
 	"no readable content found":                                    "nessun contenuto leggibile trovato",
