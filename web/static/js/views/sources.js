@@ -506,7 +506,9 @@ function addFeedDialog() {
         return;
       }
       sheet.close();
-      toast(t('Feed added'));
+      // A site with no feed: the server builds one from its pages.
+      toast(r.feed.url.endsWith('#ebi-furai-generated')
+        ? t('The site has no feed: Ebi Furai builds one from its pages') : t('Feed added'));
       await ctx.afterSourcesChanged();
       ctx.selectSource('feed:' + r.feed.id);
     } catch (e) {

@@ -273,6 +273,12 @@ func (f *Fetcher) FetchFeed(ctx context.Context, feed *store.FetchFeed) error {
 }
 
 func (f *Fetcher) fetchFeed(ctx context.Context, feed *store.FetchFeed) error {
+	if IsGenerated(feed.URL) {
+		// More requests: the page, the sitemap, the new articles.
+		ctx, cancel := context.WithTimeout(ctx, 2*fetchTimeout)
+		defer cancel()
+		return f.fetchGenerated(ctx, feed)
+	}
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	headers := map[string]string{
@@ -308,6 +314,51 @@ func (f *Fetcher) fetchFeed(ctx context.Context, feed *store.FetchFeed) error {
 	}
 
 	feedBase := resp.Request.URL
+	siteURL, err := f.storeItems(feed, parsed, feedBase)
+	if err != nil {
+		return err
+	}
+	if f.websub != nil && feed.AuthUser == "" {
+		f.websub.Seen(feed.URL, resp.Header, body, feedBase)
+	}
+	title := strings.TrimSpace(content.PlainText(parsed.Title))
+	return f.store.FeedFetched(feed.ID, title, siteURL, resp.Header.Get("ETag"), resp.Header.Get("Last-Modified"), f.nextFetch(feed))
+}
+
+// fetchGenerated polls a feed built from a site with no feed of its own.
+// There are no validators to send: the page and the sitemap are read each
+// time, and only the new articles cost a download.
+func (f *Fetcher) fetchGenerated(ctx context.Context, feed *store.FetchFeed) error {
+	known, err := f.store.KnownGUIDs(feed.ID)
+	if err != nil {
+		return err
+	}
+	since := time.Time{}
+	if len(known) > 0 {
+		since = time.Now().Add(-genOldAfter)
+	}
+	parsed, found, err := f.generate(ctx, feed.URL, func(link string) bool { return known[hashGUID(link)] }, genMaxItems, since)
+	if err != nil {
+		return err
+	}
+	if found == 0 {
+		return ErrNoArticles
+	}
+	base, err := url.Parse(parsed.Link)
+	if err != nil {
+		return err
+	}
+	siteURL, err := f.storeItems(feed, parsed, base)
+	if err != nil {
+		return err
+	}
+	title := strings.TrimSpace(content.PlainText(parsed.Title))
+	return f.store.FeedFetched(feed.ID, title, siteURL, "", "", f.nextFetch(feed))
+}
+
+// storeItems stores the new articles of a parsed feed and returns the
+// address of its site.
+func (f *Fetcher) storeItems(feed *store.FetchFeed, parsed *gofeed.Feed, feedBase *url.URL) (string, error) {
 	siteURL := ""
 	if parsed.Link != "" {
 		siteURL = content.ResolveURL(feedBase, parsed.Link)
@@ -320,11 +371,11 @@ func (f *Fetcher) fetchFeed(ctx context.Context, feed *store.FetchFeed) error {
 	// already stored (most of them on every poll).
 	known, err := f.store.KnownGUIDs(feed.ID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	rules, err := f.store.FilterRules(feed.UserID)
 	if err != nil {
-		return err
+		return "", err
 	}
 	items := make([]store.NewArticle, 0, len(parsed.Items))
 	lang := ""
@@ -345,24 +396,23 @@ func (f *Fetcher) fetchFeed(ctx context.Context, feed *store.FetchFeed) error {
 			if a.HiddenBy == 0 && feed.HideShorts && IsYouTubeShort(a.URL) {
 				a.HiddenBy, a.Read = store.HiddenShort, true
 			}
+			if it.Custom[customOld] != "" {
+				a.Read = true
+			}
 			items = append(items, a)
 		}
 	}
 	added, err := f.store.InsertArticles(feed.ID, feed.UserID, feed.FullText, items)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if added > 0 && feed.FullText {
 		f.WakeFullText()
 	}
-	if f.websub != nil && feed.AuthUser == "" {
-		f.websub.Seen(feed.URL, resp.Header, body, feedBase)
-	}
-	title := strings.TrimSpace(content.PlainText(parsed.Title))
 	if siteURL != "" {
 		feed.SiteURL = siteURL
 	}
-	return f.store.FeedFetched(feed.ID, title, siteURL, resp.Header.Get("ETag"), resp.Header.Get("Last-Modified"), f.nextFetch(feed))
+	return siteURL, nil
 }
 
 // itemLink resolves the item link and the base URL for its content.

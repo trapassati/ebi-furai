@@ -761,4 +761,5 @@ export const IT = {
   "They are deleted now, for every user, and cannot be recovered. Starred articles and those saved for later stay.": "Vengono cancellati subito, per tutti gli utenti, e non si possono recuperare. Gli articoli con la stella e quelli salvati per dopo restano.",
   "{0} old articles deleted": "{0} articoli vecchi cancellati",
   "Saved": "Salvato",
+  "The site has no feed: Ebi Furai builds one from its pages": "Il sito non ha un feed: Ebi Furai ne crea uno dalle sue pagine",
 };

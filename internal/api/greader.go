@@ -299,6 +299,11 @@ func (s *Server) grSubscribe(ctx context.Context, uid int64, raw string, folderI
 	if err != nil {
 		return 0, err
 	}
+	if c.Generated {
+		if err := s.store.SetFeedFullText(uid, id, true); err != nil {
+			return 0, err
+		}
+	}
 	if ff, err := s.store.FetchFeedByID(uid, id); err == nil {
 		fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 40*time.Second)
 		s.fetcher.FetchNow(fctx, []*store.FetchFeed{ff})

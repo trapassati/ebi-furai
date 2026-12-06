@@ -2,6 +2,18 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.18.0
+
+- **Sites without a feed**: their address can be added anyway.
+  - The feed is looked for more widely: the feed links in the body of the page (an RSS icon in the footer), the
+    usual paths of the page's section (`/blog/feed`) as well as of the site, WordPress without pretty links
+    (`/?feed=rss2`) and Blogger. The addresses are tried a few at a time.
+  - When there is no feed at all, Ebi Furai builds one: the articles listed in the page's structured data
+    (JSON-LD) or, if they are too few, the dated pages of the site's sitemap under the page's section. The title,
+    picture and date of a new article come from its page, and its full text is downloaded like for "always
+    download the full text". Such a feed keeps the page's address with `#ebi-furai-generated` added.
+  - After the first fetch, an old page that the sitemap marks as changed arrives already read.
+
 ## 1.17.3
 
 - **iPad**: the arrow that opens a folder no longer covers its count.
