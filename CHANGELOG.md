@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.18.0
 
 - **Sites without a feed**: their address can be added anyway.
   - The feed is looked for more widely: the feed links in the body of the page (an RSS icon in the footer), the
