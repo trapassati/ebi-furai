@@ -6,6 +6,7 @@ import { del, post } from '../api.js';
 import { t } from '../i18n.js';
 import { formDialog, h, icon, openSheet, showError, toast } from '../ui.js';
 import { createAppPassword, valueRow } from './apps.js';
+import * as sounds from '../sounds.js';
 
 let ctx = null;
 
@@ -31,6 +32,7 @@ export async function savePage(url) {
     showError(e);
     return null;
   }
+  sounds.play('done');
   if (r.problem) toast(t('Saved, but the page could not be read: {0}', r.problem));
   else toast(r.again ? t('Back at the top of Read later') : t('Saved in Read later'));
   if (ctx) await ctx.reloadSources();

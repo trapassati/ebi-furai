@@ -4,6 +4,7 @@
 // onDrop(ids) gets the new order of the rows' data-id when it changed.
 
 import * as motion from './motion.js';
+import * as sounds from './sounds.js';
 
 const gsap = window.gsap;
 const EDGE = 56; // px from the edge of the scroller where it starts scrolling
@@ -23,6 +24,7 @@ export function sortable(list, { scroller, rowSelector, handleSelector, onDrop, 
     const before = other.offsetTop;
     if (dir > 0) list.insertBefore(other, row); else list.insertBefore(other, row.nextElementSibling);
     const dy = before - other.offsetTop;
+    sounds.play('tick'); // the row takes its new place
     if (dy && motion.enabled()) gsap.fromTo(other, { y: dy }, { y: 0, duration: 0.22, ease: 'power2.out', overwrite: true });
     return true;
   };

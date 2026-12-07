@@ -2,6 +2,17 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.19.0
+
+- **Sounds no longer go silent for good**: on the iPhone and the iPad they could stop after the app had been in the
+  background, after a call or after Listen, until the app was closed and opened again. The audio is now set up
+  afresh at the first tap after any of these.
+- **Clicks for gestures**, in place of the vibration that a web app cannot make: a tick when pulling down to refresh
+  or pulling up to mark everything as read reaches the point where letting go acts, and a click when a long press
+  opens a menu. A row swiped far enough to star it or mark it as read ticks too, and so does a folder dragged into
+  a new place. They follow the Sound effects switch and volume.
+- **A sound for things added**: two short notes going up when a feed is added or a page is saved in Read later.
+
 ## 1.18.0
 
 - **Sites without a feed**: their address can be added anyway.
