@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.19.0
 
 - **Sounds no longer go silent for good**: on the iPhone and the iPad they could stop after the app had been in the
   background, after a call or after Listen, until the app was closed and opened again. The audio is now set up
