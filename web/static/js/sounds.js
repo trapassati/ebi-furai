@@ -14,6 +14,12 @@ export const VOLUMES = [[30, t('Low|volume')], [60, t('Medium|volume')], [90, t(
 let ctx = null;
 let master = null;
 let noiseBuf = null;
+// The context can no longer be trusted: the app went to the background,
+// iOS interrupted the audio (a call, Siri, another app, the voice of
+// Listen) or the clock stopped. iOS may then leave it "interrupted" for
+// good, or say "running" and play nothing: a new one is made instead.
+let stale = false;
+let lastCheck = 0;
 const lastPlayed = {};
 
 function enabled() {
@@ -25,40 +31,94 @@ function volume() {
   return Math.min(100, Math.max(0, Number.isFinite(v) ? v : 60));
 }
 
-function audio() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* not supported */ }
-    ctx = new AC();
-    master = ctx.createGain();
-    // The sounds peak near full scale at "High": a limiter keeps two of
-    // them played together from clipping.
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -3;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.001;
-    limiter.release.value = 0.1;
-    master.connect(limiter).connect(ctx.destination);
+function drop() {
+  const old = ctx;
+  ctx = null;
+  master = null;
+  stale = false;
+  if (old) old.close().catch(() => {});
+}
+
+function build() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return false;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { /* not supported */ }
+  ctx = new AC();
+  master = ctx.createGain();
+  // The sounds peak near full scale at "High": a limiter keeps two of
+  // them played together from clipping.
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -3;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.1;
+  master.connect(limiter).connect(ctx.destination);
+  if (!noiseBuf || noiseBuf.sampleRate !== ctx.sampleRate) {
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
+  ctx.onstatechange = () => {
+    // "interrupted" is Safari's own state: it rarely comes back by itself.
+    if (ctx && ctx.state === 'interrupted') stale = true;
+  };
+  return true;
+}
+
+function audio() {
+  if (ctx && (stale || ctx.state === 'interrupted' || ctx.state === 'closed')) drop();
+  if (!ctx && !build()) return null;
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
   // High (90) is full level, Medium about -5 dB, Low about -12 dB.
   master.gain.value = Math.min(1, (volume() / 90) ** 1.3);
   return ctx;
 }
 
-// Browsers start audio only from a tap or a key: the first one after the
-// app opens (or comes back from the background) wakes the audio up, so a
-// sound that follows a wait (new articles after a refresh) can play too.
-function wake() {
-  if (enabled() && (!ctx || ctx.state !== 'running')) audio();
+// A context that says "running" but whose clock does not move plays
+// nothing: checked now and then after a tap, it is made again at the next one.
+function check() {
+  const now = performance.now();
+  if (!ctx || now - lastCheck < 5000) return;
+  lastCheck = now;
+  const c = ctx;
+  const t0 = c.currentTime;
+  setTimeout(() => {
+    if (c === ctx && c.state === 'running' && c.currentTime === t0) stale = true;
+  }, 400);
 }
-window.addEventListener('pointerdown', wake, { capture: true, passive: true });
-window.addEventListener('keydown', wake, { capture: true, passive: true });
+
+// Browsers start audio only from a tap or a key. Every tap (touchend and
+// click count as one on iOS, pointerdown does not) makes sure the audio is
+// awake, so a sound that follows a wait (new articles after a refresh) can
+// play too. A context gone stale is replaced here, inside the tap.
+function wake(e) {
+  if (!enabled()) return;
+  // A finger's pointerdown is not a tap yet: its touchend is.
+  if (e.type === 'pointerdown' && e.pointerType !== 'mouse') return;
+  if (!ctx || stale || ctx.state !== 'running') audio();
+  check();
+}
+['pointerdown', 'touchend', 'click', 'keydown'].forEach((type) => {
+  window.addEventListener(type, wake, { capture: true, passive: true });
+});
+
+// To the background: let the audio go, and start afresh on return.
+function away() {
+  if (!ctx) return;
+  stale = true;
+  ctx.suspend().catch(() => {});
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') away();
+});
+window.addEventListener('pagehide', away);
+
+// The voice of Listen takes the iPhone's audio over: the sounds start
+// afresh after it.
+export function reset() {
+  if (ctx) stale = true;
+}
 
 // A tone with a quick attack and an exponential decay.
 function tone({ f, f2, at = 0, dur = 0.15, type = 'sine', g = 0.3, attack = 0.004 }) {
@@ -96,6 +156,18 @@ function noise({ at = 0, dur = 0.1, type = 'bandpass', f = 2000, f2, q = 1, g = 
 }
 
 const SOUNDS = {
+  // A gesture reached the point where letting go acts (pull to refresh,
+  // pull up to mark all as read, a row swiped far enough): a dry tick, the
+  // sound of the iPhone's selection feedback.
+  tick() {
+    noise({ dur: 0.022, type: 'highpass', f: 3200, q: 0.7, g: 1.1, attack: 0.0008 });
+    tone({ f: 2600, f2: 2200, dur: 0.018, g: 0.2, attack: 0.0008 });
+  },
+  // A long press opened a menu: a slightly fuller, lower click.
+  press() {
+    noise({ dur: 0.03, f: 1500, q: 1.2, g: 2, attack: 0.0008 });
+    tone({ f: 420, f2: 300, dur: 0.045, type: 'triangle', g: 0.8, attack: 0.001 });
+  },
   // New articles after a refresh: a soft bell arpeggio (E5, G5, C6).
   refresh() {
     [659.25, 783.99, 1046.5].forEach((f, i) => tone({ f, at: i * 0.07, dur: 0.38, type: 'triangle', g: 0.8, attack: 0.006 }));

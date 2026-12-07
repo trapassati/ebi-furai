@@ -3,6 +3,7 @@
 
 import { h, icon } from './ui.js';
 import * as motion from './motion.js';
+import * as sounds from './sounds.js';
 
 // Pull-to-refresh on a scroll container. onRefresh must return a promise.
 export function pullToRefresh(scroller, onRefresh) {
@@ -17,6 +18,7 @@ export function pullToRefresh(scroller, onRefresh) {
   let tracking = false;
   let dist = 0;
   let busy = false;
+  let armed = false;
 
   const render = (d, animate) => {
     spinner.style.transition = animate ? 'transform 200ms, opacity 200ms' : 'none';
@@ -31,6 +33,7 @@ export function pullToRefresh(scroller, onRefresh) {
     pulling = false;
     startY = e.touches[0].clientY;
     dist = 0;
+    armed = false;
   }, { passive: true });
 
   scroller.addEventListener('touchmove', (e) => {
@@ -44,6 +47,12 @@ export function pullToRefresh(scroller, onRefresh) {
     if (e.cancelable) e.preventDefault();
     dist = Math.max(0, dy * 0.5);
     render(dist, false);
+    // The point where letting go refreshes: a tick, in place of the
+    // vibration that a web app cannot make.
+    if ((dist >= THRESHOLD) !== armed) {
+      armed = dist >= THRESHOLD;
+      if (armed) sounds.play('tick');
+    }
   }, { passive: false });
 
   const end = async () => {
@@ -112,6 +121,7 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
     if (on !== armed) {
       armed = on;
       button.classList.toggle('pte-armed', on);
+      if (on && !animate) sounds.play('tick');
     }
     button.style.transform = armed ? 'scale(1.08)' : '';
   };
@@ -306,6 +316,7 @@ export function longPress(el, cb, ms = 500) {
       fired = true;
       el.dataset.longpress = '1';
       setTimeout(() => { delete el.dataset.longpress; }, 600);
+      sounds.play('press');
       cb(e);
     }, ms);
   }, { passive: true });

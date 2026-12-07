@@ -2,6 +2,15 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Sounds no longer go silent for good**: on the iPhone and the iPad they could stop after the app had been in the
+  background, after a call or after Listen, until the app was closed and opened again. The audio is now set up
+  afresh at the first tap after any of these.
+- **Clicks for gestures**, in place of the vibration that a web app cannot make: a tick when pulling down to refresh
+  or pulling up to mark everything as read reaches the point where letting go acts, and a click when a long press
+  opens a menu. They follow the Sound effects switch and volume.
+
 ## 1.18.0
 
 - **Sites without a feed**: their address can be added anyway.

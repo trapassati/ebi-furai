@@ -12,6 +12,7 @@
 import { t } from '../i18n.js';
 import { getPrefs, setPref } from '../prefs.js';
 import { h, icon } from '../ui.js';
+import * as sounds from '../sounds.js';
 import * as motion from '../motion.js';
 
 export const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -459,6 +460,7 @@ export function stopListening() {
   p.token++;
   clearTimeout(p.timer);
   try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  sounds.reset();
   p.items.forEach((el) => el.classList.remove('speaking'));
   p.pane.classList.remove('is-listening');
   motion.toastOut(p.el).then(() => p.el.remove());

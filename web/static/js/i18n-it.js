@@ -517,7 +517,7 @@ export const IT = {
   "Sign-in: {0}": "Accesso: {0}",
   "Small": "Piccolo",
   "Smaller text": "Testo più piccolo",
-  "Soft sounds for new articles, stars and articles marked as read. On the iPhone the silent switch mutes them.": "Suoni leggeri per gli articoli nuovi, le stelle e gli articoli segnati come letti. Su iPhone il tasto silenzioso li spegne.",
+  "Soft sounds for new articles, stars and articles marked as read, and a click for long presses and pulls. On the iPhone the silent switch mutes them.": "Suoni leggeri per gli articoli nuovi, le stelle e gli articoli segnati come letti, e un clic quando si tiene premuto o si tira la lista. Su iPhone il tasto silenzioso li spegne.",
   "Sound effects": "Effetti sonori",
   "Sounds": "Suoni",
   "source": "sorgente",
