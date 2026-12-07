@@ -205,6 +205,7 @@ export function rowSwipe(list, { onLeft, onRight }) {
   let row = null, main = null, bg = null;
   let x0 = 0, y0 = 0, dx = 0;
   let mode = ''; // '', 'h', 'v'
+  let armed = false;
 
   list.addEventListener('touchstart', (e) => {
     const r = e.target.closest('.arow');
@@ -216,6 +217,7 @@ export function rowSwipe(list, { onLeft, onRight }) {
     y0 = e.touches[0].clientY;
     dx = 0;
     mode = '';
+    armed = false;
     main.classList.remove('animate');
   }, { passive: true });
 
@@ -238,6 +240,11 @@ export function rowSwipe(list, { onLeft, onRight }) {
     bg.classList.toggle('show-left', dx > 0);
     bg.classList.toggle('show-right', dx < 0);
     bg.style.opacity = String(Math.min(Math.abs(dx) / TRIGGER, 1));
+    // Far enough to star or mark as read: a tick.
+    if ((Math.abs(dx) >= TRIGGER) !== armed) {
+      armed = Math.abs(dx) >= TRIGGER;
+      if (armed) sounds.play('tick');
+    }
   }, { passive: false });
 
   const end = () => {

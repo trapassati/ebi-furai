@@ -119,7 +119,7 @@ export function soundControls() {
   return h('div', { class: 'group px-4' },
     h('div', { class: 'switch-row' },
       h('div', {}, h('div', { class: 'text-[1rem]', text: t('Sound effects') }),
-        h('div', { class: 'text-[0.8125rem] text-muted', text: t('Soft sounds for new articles, stars and articles marked as read, and a click for long presses and pulls. On the iPhone the silent switch mutes them.') })),
+        h('div', { class: 'text-[0.8125rem] text-muted', text: t('Soft sounds for new articles, stars, articles marked as read and things added, and a click for gestures (long press, pull, swipe, drag). On the iPhone the silent switch mutes them.') })),
       soundSw),
     soundVol);
 }

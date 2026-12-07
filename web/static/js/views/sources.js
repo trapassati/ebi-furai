@@ -13,6 +13,7 @@ import { openFeedSettings } from './feedsettings.js';
 import { saveDialog } from './saved.js';
 import { status as offlineStatus } from '../offline/index.js';
 import * as motion from '../motion.js';
+import * as sounds from '../sounds.js';
 import { sortable } from '../sortable.js';
 import { isDesk } from '../desk.js';
 import { mountSeason } from '../seasonal.js';
@@ -506,6 +507,7 @@ function addFeedDialog() {
         return;
       }
       sheet.close();
+      sounds.play('done');
       // A site with no feed: the server builds one from its pages.
       toast(r.feed.url.endsWith('#ebi-furai-generated')
         ? t('The site has no feed: Ebi Furai builds one from its pages') : t('Feed added'));

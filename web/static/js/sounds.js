@@ -163,6 +163,11 @@ const SOUNDS = {
     noise({ dur: 0.022, type: 'highpass', f: 3200, q: 0.7, g: 1.1, attack: 0.0008 });
     tone({ f: 2600, f2: 2200, dur: 0.018, g: 0.2, attack: 0.0008 });
   },
+  // Something was added (a feed, a page in Read later): two quick soft
+  // notes going up (G5, C6).
+  done() {
+    [[783.99, 0], [1046.5, 0.07]].forEach(([f, at]) => tone({ f, at, dur: 0.22, type: 'triangle', g: 0.7, attack: 0.004 }));
+  },
   // A long press opened a menu: a slightly fuller, lower click.
   press() {
     noise({ dur: 0.03, f: 1500, q: 1.2, g: 2, attack: 0.0008 });
