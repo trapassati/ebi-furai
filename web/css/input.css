@@ -115,6 +115,15 @@
   color-scheme: light;
 }
 
+/* Home Screen app on iOS/iPadOS 26.1+: the system blur over the top reaches
+   about 64 px from the edge whatever the status bar's height (24 px on the
+   iPad), so the floating buttons and titles start below it. Where there is
+   no status bar (an iPhone on its side) the inset is 0 and nothing moves:
+   min(…, inset × 1000) is 0 then and 64 px otherwise. */
+html.ios-app {
+  --safe-top: max(env(safe-area-inset-top, 0px), min(64px, calc(env(safe-area-inset-top, 0px) * 1000)));
+}
+
 [data-theme="dark"] {
   /* deep neutral navy, soft periwinkle accent: calmer and easier to read */
   --c-bg: #0b1020;

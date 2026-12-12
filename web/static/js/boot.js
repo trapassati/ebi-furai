@@ -11,6 +11,16 @@
   document.documentElement.setAttribute('data-theme', theme);
 })();
 
+// The app opened from the Home Screen of an iPhone or iPad: since iOS 26.1
+// the system draws a blurred band over the top of the screen, taller than
+// the status bar (WebKit bug 301994), and app.css keeps the bars below it.
+(function () {
+  var standalone = navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (standalone && ios) document.documentElement.classList.add('ios-app');
+})();
+
 
 // Dynamic Type: scale the interface text with the iOS text size setting.
 (function () {
