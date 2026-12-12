@@ -281,7 +281,9 @@ export function showError(e) {
     lastOfflineToast = Date.now();
     return;
   }
-  toast((e && e.message) || t('Error'), 'error');
+  // Server messages begin with a small letter (they also go inside sentences).
+  const msg = (e && e.message) || t('Error');
+  toast(msg.charAt(0).toUpperCase() + msg.slice(1), 'error');
 }
 
 // ---- sheets ----

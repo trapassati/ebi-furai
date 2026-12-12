@@ -45,6 +45,7 @@ export function mountList(pane, context) {
   });
   const runSearch = debounce(() => {
     state.list.query = searchInput.value.trim();
+    renderListHeader();
     resetList();
   }, 350);
   searchInput.addEventListener('input', runSearch);
@@ -173,6 +174,7 @@ function toggleSearch() {
   } else if (state.list.query) {
     state.list.query = '';
     searchInput.value = '';
+    renderListHeader();
     resetList();
   }
 }
@@ -210,6 +212,9 @@ export function renderListHeader() {
     const n = sourceUnread();
     sub = n ? t('{0} unread', n) : t('All read');
   }
+  // While searching, the count of the collection says nothing about the
+  // results: the subtitle names the search instead.
+  if (state.list.query) sub = t('Results for “{0}”', state.list.query);
   const f = effectiveFilter();
   if (f === 'starred' && state.source !== 'starred') sub += t(', starred only');
   if (!offlineStatus.online) sub = t('Offline, saved articles');

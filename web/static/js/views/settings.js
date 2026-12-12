@@ -250,9 +250,16 @@ export function openSettings(ctx) {
     let busy = false;
     const gsap = motion.enabled() ? window.gsap : null;
 
+    // The back button shows the page below only when its name fits whole,
+    // as iOS does: "‹ Impostazi…" reads worse than the chevron alone.
+    const fitBack = () => {
+      backLabel.hidden = false;
+      backLabel.hidden = backLabel.scrollWidth > backLabel.clientWidth + 1;
+    };
     const fade = (el, text) => {
-      if (!gsap) { el.textContent = text; return; }
-      gsap.to(el, { opacity: 0, duration: 0.1, ease: 'none', onComplete: () => { el.textContent = text; gsap.to(el, { opacity: 1, duration: 0.18, ease: 'none' }); } });
+      const set = () => { el.textContent = text; if (el === backLabel) { back.setAttribute('aria-label', text); fitBack(); } };
+      if (!gsap) { set(); return; }
+      gsap.to(el, { opacity: 0, duration: 0.1, ease: 'none', onComplete: () => { set(); gsap.to(el, { opacity: 1, duration: 0.18, ease: 'none' }); } });
     };
     const heads = () => {
       const n = views.length;

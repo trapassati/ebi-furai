@@ -7,11 +7,12 @@ import (
 
 func TestT(t *testing.T) {
 	cases := map[string]string{
-		"invalid credentials":                        "credenziali non valide",
-		"feed not found (HTTP 404)":                  "feed non trovato (HTTP 404)",
-		"full text not available: timeout":           "testo completo non disponibile: tempo scaduto",
-		"the file has too many feeds (at most 2000)": "il file contiene troppi feed (massimo 2000)",
-		"something from a library":                   "something from a library",
+		"invalid credentials":                                    "credenziali non valide",
+		"feed not found (HTTP 404)":                              "feed non trovato (HTTP 404)",
+		"full text not available: timeout":                       "testo completo non disponibile: tempo scaduto",
+		"the file has too many feeds (at most 2000)":             "il file contiene troppi feed (massimo 2000)",
+		"something from a library":                               "something from a library",
+		"full text not available: the site's name was not found": "testo completo non disponibile: il nome del sito non esiste (forse l'indirizzo è sbagliato)",
 	}
 	for en, want := range cases {
 		if got := T(Italian, en); got != want {

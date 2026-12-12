@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -95,18 +97,21 @@ func (m *Manager) Update(ctx context.Context) error {
 		return err
 	}
 	var errs []error
+	var shown []string // one short line per list, for the settings page
 	for _, u := range m.lists {
 		if err := m.download(ctx, u); err != nil {
 			slog.Warn("adblock: download failed", "url", u, "err", err)
 			errs = append(errs, err)
+			host := u
+			if pu, perr := url.Parse(u); perr == nil && pu.Host != "" {
+				host = pu.Host
+			}
+			shown = append(shown, host+": "+netsafe.Describe(err))
 		}
 	}
 	err := errors.Join(errs...)
 	m.mu.Lock()
-	m.lastErr = ""
-	if err != nil {
-		m.lastErr = err.Error()
-	}
+	m.lastErr = strings.Join(shown, "; ")
 	m.mu.Unlock()
 	if lerr := m.load(); lerr != nil {
 		return errors.Join(err, lerr)
@@ -123,7 +128,7 @@ func (m *Manager) download(ctx context.Context, u string) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: risposta %d", u, resp.StatusCode)
+		return fmt.Errorf("the server answered HTTP %d", resp.StatusCode)
 	}
 	data, err := netsafe.ReadLimited(resp.Body, maxListSize)
 	if err != nil {

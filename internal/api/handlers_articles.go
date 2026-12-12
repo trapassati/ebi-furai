@@ -262,11 +262,9 @@ func (s *Server) handleFullText(w http.ResponseWriter, r *http.Request) {
 		}
 		html, err := content.FetchFullText(r.Context(), s.fetcher.Client(), a.URL)
 		if err != nil {
-			msg := err.Error()
+			msg := netsafe.Describe(err)
 			if errors.Is(err, netsafe.ErrBlocked) {
 				msg = "address not allowed"
-			} else if errors.Is(err, context.DeadlineExceeded) {
-				msg = "the site did not respond in time"
 			}
 			writeError(w, http.StatusBadGateway, "full text not available: "+msg)
 			return

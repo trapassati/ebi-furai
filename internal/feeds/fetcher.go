@@ -621,5 +621,5 @@ func friendlyError(err error, withAuth bool) string {
 	case errors.Is(err, context.DeadlineExceeded):
 		return "timeout"
 	}
-	return err.Error()
+	return netsafe.Describe(err)
 }

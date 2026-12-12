@@ -464,7 +464,7 @@
   .drag-handle { touch-action: none; min-width: calc(48px * var(--ui)); height: calc(48px * var(--ui)); display: inline-flex; align-items: center; justify-content: center; border-radius: calc(12px * var(--ui)); color: var(--c-muted); cursor: grab; }
   .drag-handle svg { width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); }
   .reorder-row.dragging .drag-handle { color: var(--c-accent); cursor: grabbing; }
-  .reorder-done { font-size: 0.9375rem; font-weight: 600; color: var(--c-accent-fg); background: var(--grad-primary); box-shadow: var(--shadow-btn); border-radius: 9999px; padding: 0 calc(16px * var(--ui)); min-height: calc(34px * var(--ui)); align-self: center; }
+  .reorder-done { font-size: 0.9375rem; font-weight: 600; color: #fff; background: var(--grad-primary); box-shadow: var(--shadow-btn); border-radius: 9999px; padding: 0 calc(16px * var(--ui)); min-height: calc(34px * var(--ui)); align-self: center; }
   .reorder-hint { font-size: 0.8125rem; color: var(--c-muted); padding: 0 calc(20px * var(--ui)) calc(10px * var(--ui)); margin-top: calc(-4px * var(--ui)); }
 
   /* ---- segmented control ---- */
