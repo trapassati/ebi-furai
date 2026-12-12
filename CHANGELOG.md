@@ -2,6 +2,19 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.19.1
+
+- **Errors in plain words**: when the full text of an article, a feed or the ad filter lists cannot be downloaded,
+  the message now says what happened ("the site's name was not found", "the site refused the connection", "the
+  site's security certificate is not valid"…) instead of the server's technical text, and starts with a capital.
+- **Dark theme**: the Done button that ends the reordering of folders has white text, readable on the blue.
+- **Settings on the iPhone**: the way back shows only the arrow when the name of the page below does not fit,
+  instead of a cut word such as "‹ Settin…".
+- **Notifications**: the page no longer stays on "Loading…" when the app's service worker is not there; turning
+  them on says so after a while instead of waiting forever.
+- **Search in a list**: the line under the title names the search ("Results for “…”") instead of the unread count of
+  the whole collection.
+
 ## 1.19.0
 
 - **Sounds no longer go silent for good**: on the iPhone and the iPad they could stop after the app had been in the

@@ -3,11 +3,32 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/trapassati/ebi-furai/internal/adblock"
+	"github.com/trapassati/ebi-furai/internal/i18n"
 )
 
+// adStatus is the filter's status with its last error in the language of
+// the request: one "host: message" per list that failed, joined by "; ".
+func adStatus(r *http.Request, st adblock.Status) adblock.Status {
+	if st.Error == "" {
+		return st
+	}
+	lang := i18n.FromRequest(r)
+	parts := strings.Split(st.Error, "; ")
+	for i, p := range parts {
+		if host, msg, ok := strings.Cut(p, ": "); ok {
+			parts[i] = host + ": " + i18n.T(lang, msg)
+		}
+	}
+	st.Error = strings.Join(parts, "; ")
+	return st
+}
+
 func (s *Server) handleAdFilterStatus(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.ads.Status())
+	writeJSON(w, http.StatusOK, adStatus(r, s.ads.Status()))
 }
 
 // handleAdFilterSet turns the filter on or off for every user (admin).
@@ -27,7 +48,7 @@ func (s *Server) handleAdFilterSet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.adOn.Store(req.Enabled)
-	writeJSON(w, http.StatusOK, s.ads.Status())
+	writeJSON(w, http.StatusOK, adStatus(r, s.ads.Status()))
 }
 
 // handleAdFilterUpdate downloads the lists now (admin).
@@ -37,8 +58,12 @@ func (s *Server) handleAdFilterUpdate(w http.ResponseWriter, r *http.Request) {
 	err := s.ads.Update(ctx)
 	st := s.ads.Status()
 	if err != nil && st.Rules == 0 {
-		writeError(w, http.StatusBadGateway, "lists not downloaded: "+err.Error())
+		msg := err.Error()
+		if st.Error != "" {
+			msg = adStatus(r, st).Error
+		}
+		writeError(w, http.StatusBadGateway, "lists not downloaded: "+msg)
 		return
 	}
-	writeJSON(w, http.StatusOK, st)
+	writeJSON(w, http.StatusOK, adStatus(r, st))
 }

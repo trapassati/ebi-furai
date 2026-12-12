@@ -47,10 +47,21 @@ function deviceName() {
   return name;
 }
 
+// navigator.serviceWorker.ready never settles when the service worker could
+// not be installed: wait for it a while, then say so instead of hanging.
+function swReady(ms = 10000) {
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(t('The app is not ready for notifications yet: reopen it and try again.'))), ms)),
+  ]);
+}
+
 export async function currentSubscription() {
   if (!supported()) return null;
-  const reg = await navigator.serviceWorker.ready;
-  return reg.pushManager.getSubscription();
+  // getRegistration answers at once (undefined without a service worker),
+  // so the Notifications page never waits on "ready".
+  const reg = await navigator.serviceWorker.getRegistration('/');
+  return reg ? reg.pushManager.getSubscription() : null;
 }
 
 async function register(sub) {
@@ -63,7 +74,7 @@ async function register(sub) {
 export async function enable(publicKey) {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') throw new Error(t('Notification permission not granted'));
-  const reg = await navigator.serviceWorker.ready;
+  const reg = await swReady();
   let sub = await reg.pushManager.getSubscription();
   if (!sub) {
     sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
@@ -90,7 +101,7 @@ export async function refresh() {
       return;
     }
     const info = await get('/api/push');
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await swReady();
     const fresh = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(info.public_key) });
     await register(fresh);
   } catch (e) { /* best effort */ }

@@ -365,6 +365,8 @@ export const IT = {
   "Nothing saved here": "Niente di salvato qui",
   "Nothing to mark": "Niente da segnare",
   "Nothing to undo": "Niente da annullare",
+  "The app is not ready for notifications yet: reopen it and try again.": "L'app non è ancora pronta per le notifiche: riaprila e riprova.",
+  "Results for “{0}”": "Risultati per “{0}”",
   "Notification permission not granted": "Permesso per le notifiche non concesso",
   "Notification settings are not available offline.": "Impostazioni delle notifiche non disponibili offline.",
   "Notifications": "Notifiche",
