@@ -7,6 +7,8 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - **iPad and iPhone, app on the Home Screen**: since iOS and iPadOS 26.1 the system draws a blurred band over the
   top of the screen, taller than the status bar, and the buttons and titles at the top ended up half washed out in
   it. They now start below it.
+- **iPad**: the name "ebi · furai" that appears in the bar of the first column when it scrolls up is no longer cut
+  under the buttons: it sits on the left, beside them.
 
 ## 1.19.1
 
