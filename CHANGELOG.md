@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.19.2
 
 - **iPad and iPhone, app on the Home Screen**: since iOS and iPadOS 26.1 the system draws a blurred band over the
   top of the screen, taller than the status bar, and the buttons and titles at the top ended up half washed out in
