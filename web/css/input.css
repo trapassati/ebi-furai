@@ -115,6 +115,15 @@
   color-scheme: light;
 }
 
+/* Home Screen app on iOS/iPadOS 26.1+: the system blur over the top reaches
+   about 64 px from the edge whatever the status bar's height (24 px on the
+   iPad), so the floating buttons and titles start below it. Where there is
+   no status bar (an iPhone on its side) the inset is 0 and nothing moves:
+   min(…, inset × 1000) is 0 then and 64 px otherwise. */
+html.ios-app {
+  --safe-top: max(env(safe-area-inset-top, 0px), min(64px, calc(env(safe-area-inset-top, 0px) * 1000)));
+}
+
 [data-theme="dark"] {
   /* deep neutral navy, soft periwinkle accent: calmer and easier to read */
   --c-bg: #0b1020;
@@ -1151,6 +1160,9 @@ html.desk body {
 .desk #pane-sources > .pane-scroll { padding-top: var(--dk-bar); }
 .desk .bar-small-title { text-align: left; font-size: 0.9375rem; padding-left: calc(6px * var(--ui)); }
 .desk #pane-sources .bar-small-title { padding-left: calc(6px * var(--ui)); }
+/* The first column beside others (iPad) is narrow: the name sits on the left
+   next to the buttons instead of being centered past them, where it was cut. */
+body:is([data-cols="2"], [data-cols="3"]) #pane-sources .bar-small-title { text-align: left; padding-left: calc(6px * var(--ui)); }
 .desk .dock { position: static; padding: 0; gap: calc(8px * var(--ui)); flex: none; pointer-events: auto; }
 .desk .dock-nav { display: none; }
 .desk .gbtn, .desk .dock .gbtn { width: var(--dk-ctl); height: var(--dk-ctl); }
