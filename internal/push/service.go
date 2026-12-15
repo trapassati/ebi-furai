@@ -228,11 +228,16 @@ func (s *Service) Run(ctx context.Context) {
 }
 
 func (s *Service) tick(ctx context.Context, now time.Time) {
+	woken, werr := s.store.WakeSnoozed(now.Unix())
+	if werr != nil {
+		slog.Error("snoozed articles", "err", werr)
+	}
 	users, err := s.store.DigestUsers()
 	if err != nil {
 		slog.Error("digest users", "err", err)
 		return
 	}
+	s.snoozedBack(ctx, woken, users, now)
 	for _, u := range users {
 		if !u.Settings.Enabled {
 			continue
@@ -267,6 +272,59 @@ func (s *Service) tick(ctx context.Context, now time.Time) {
 	for _, u := range users {
 		if u.Settings.ThresholdEnabled {
 			s.checkThreshold(ctx, u, now)
+		}
+	}
+}
+
+// snoozedBack tells each user, with one notification, that articles they
+// snoozed are back. Not during their quiet hours: the articles are back in
+// the lists all the same.
+func (s *Service) snoozedBack(ctx context.Context, woken []store.Woken, users []store.DigestUser, now time.Time) {
+	if len(woken) == 0 {
+		return
+	}
+	byUser := map[int64][]string{}
+	var order []int64
+	for _, w := range woken {
+		if _, ok := byUser[w.UserID]; !ok {
+			order = append(order, w.UserID)
+		}
+		byUser[w.UserID] = append(byUser[w.UserID], w.Title)
+	}
+	settings := map[int64]*store.NotifySettings{}
+	for _, u := range users {
+		settings[u.UserID] = u.Settings
+	}
+	hhmm := now.Format("15:04")
+	for _, uid := range order {
+		if st := settings[uid]; st != nil && st.QuietEnabled && InQuiet(hhmm, st.QuietStart, st.QuietEnd) {
+			continue
+		}
+		titles := byUser[uid]
+		lang := s.store.UserLang(uid)
+		title := i18n.T(lang, "A snoozed article is back")
+		if len(titles) > 1 {
+			title = i18n.T(lang, "Snoozed articles are back")
+		}
+		lines := titles
+		if len(lines) > 3 {
+			lines = append(append([]string{}, titles[:3]...), i18n.T(lang, "and more"))
+		}
+		unread, err := s.store.UnreadCount(uid)
+		if err != nil {
+			slog.Error("unread count", "err", err)
+			continue
+		}
+		body, _ := json.Marshal(payload{Title: title, Body: strings.Join(lines, "\n"), Badge: unread, URL: "/#/list/unread", Tag: "snoozed"})
+		sctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		sent, failed, err := s.send(sctx, uid, body, "snoozed", 12*time.Hour)
+		cancel()
+		if err != nil {
+			slog.Error("snoozed back", "user", uid, "err", err)
+			continue
+		}
+		if sent+failed > 0 {
+			slog.Info("snoozed articles back", "user", uid, "n", len(titles), "sent", sent, "failed", failed)
 		}
 	}
 }

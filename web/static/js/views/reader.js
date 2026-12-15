@@ -10,7 +10,7 @@ import { openAppearance } from './settings/appearance.js';
 import * as motion from '../motion.js';
 import * as sounds from '../sounds.js';
 import { enableImageViewer } from './imageviewer.js';
-import { sourceLabel } from './list.js';
+import { snoozeArticle, sourceLabel } from './list.js';
 import { carryingOn, carryOn, listening, startListening, stopListening, supported as canListen } from './listen.js';
 import { dropLeadingThumb, pauseVideos, playerBlock, videoOf } from '../youtube.js';
 import { episodeCard, episodeOf, isEpisode, onProgress, play as playEpisode, stopEpisode, wantsAutoplay } from './podcast.js';
@@ -58,6 +58,7 @@ export function mountReader(pane, context) {
     h('div', { class: 'dock-group glass dock-nav' }, navPrev, navNext, pageEl),
     h('div', { class: 'dock-group wide glass' },
       btnRead, btnStar, btnFull,
+      seg('o-clock', t('Remind me later'), () => snoozeArticle(state.article)),
       h('button', { class: 'seg-btn font-semibold text-[1.1875rem]', 'aria-label': t('Appearance'), onclick: openAppearance, text: 'Aa' }),
       canListen() ? seg('o-speaker-wave', t('Listen'), listen, 'L') : null,
       seg('o-arrow-top-right-on-square', t('Open on the site'), openOriginal, 'V'),
@@ -181,7 +182,7 @@ function render() {
   const meta = h('div', { class: 'text-[0.875rem] text-muted mt-3 mb-7' },
     a.author ? h('span', { class: 'font-medium text-fg', text: a.author }) : null,
     a.author ? h('br') : null,
-    fullDate(a.published_at),
+    fullDate(a.published_orig || a.published_at),
     mins ? h('span', { class: 'reading-time ml-3' }, icon('o-clock'), t('{0} min read', mins)) : null);
   const title = h('h1', { class: 'reader-title mt-2' });
   if (a.url) title.append(h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer', text: a.title }));

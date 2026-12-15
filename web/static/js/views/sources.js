@@ -284,8 +284,10 @@ function draw(s) {
     deckCard('today', 'o-calendar-days', 'aurora', t('Today'), s.today, plural(s.today, t('new to read|one'), t('new to read'))),
     deckCard('starred', 's-star', 'sunset', t('Starred'), s.starred, plural(s.starred, t('saved|one'), t('saved'))),
     deckCard('all', 'o-squares-2x2', 'mint', t('All'), null, ''),
-    // Read later: once something has been saved.
-    s.saved_total ? deckCard('saved', 'o-bookmark', 'rose', t('Read later'), s.saved, plural(s.saved, t('page to read'), t('pages to read')), 'wide') : null);
+    // Read later: once something has been saved. Snoozed: while something
+    // waits. Side by side when both are there, else across the deck.
+    s.saved_total ? deckCard('saved', 'o-bookmark', 'rose', t('Read later'), s.saved, plural(s.saved, t('page to read'), t('pages to read')), s.snoozed ? '' : 'wide') : null,
+    s.snoozed ? deckCard('snoozed', 'o-clock', 'indigo', t('Snoozed'), s.snoozed, plural(s.snoozed, t('comes back later'), t('come back later')), s.saved_total ? '' : 'wide') : null);
   content.append(
     header(s),
     searchPill(),

@@ -2,7 +2,7 @@
 
 import { dockInBar, isDesk } from '../desk.js';
 import { t } from '../i18n.js';
-import { get, isNetworkError, patch, post } from '../api.js';
+import { get, isNetworkError, patch, post, put } from '../api.js';
 import { longPress, pullAtEnd, pullToRefresh, rowSwipe } from '../gestures.js';
 import { getPrefs, onPrefsChange, setPref } from '../prefs.js';
 import { state, sourceTitle, findFeed, findFolder } from '../state.js';
@@ -11,6 +11,7 @@ import { actionSheet, centerEmpty, clear, collapsingTitle, confirmDialog, deboun
 import * as motion from '../motion.js';
 import { listThumb, videoOf } from '../youtube.js';
 import { lengthLabel } from './podcast.js';
+import { ask as askSnooze, whenLabel } from './snooze.js';
 import * as sounds from '../sounds.js';
 import { openSaveHelp, removeSaved } from './saved.js';
 
@@ -209,6 +210,9 @@ export function renderListHeader() {
   let sub;
   if (state.source === 'starred') {
     sub = state.sources ? t('{0} articles', state.sources.starred) : '';
+  } else if (state.source === 'snoozed') {
+    const n = state.sources ? state.sources.snoozed || 0 : 0;
+    sub = n ? t('{0} waiting', n) : t('Nothing snoozed');
   } else {
     const n = sourceUnread();
     sub = n ? t('{0} unread', n) : t('All read');
@@ -369,6 +373,7 @@ function showEmpty() {
   if (l.offline) { title = t('Nothing saved here'); hint = t('You\'re offline: only the articles downloaded for offline reading are available.'); art = 'o-arrow-down-tray'; }
   else if (l.query) { title = t('No results'); hint = t('Try different words.'); art = 'o-magnifying-glass'; }
   else if (state.source === 'saved' && effectiveFilter() !== 'unread') { title = t('Nothing saved'); hint = t('Save pages to read later from the browser or the share button.'); art = 'o-bookmark'; }
+  else if (state.source === 'snoozed') { title = t('Nothing snoozed'); hint = t('Put an article off with a long press: it comes back when you say.'); art = 'o-clock'; }
   else if (state.source === 'starred') { title = t('No starred articles'); hint = t('Swipe an article to the right to add it here.'); art = 's-star'; }
   else if (effectiveFilter() === 'starred') { title = t('No starred articles here'); hint = t('Swipe an article to the right to star it.'); art = 's-star'; }
   else if (effectiveFilter() === 'unread') { title = t('You\'ve read everything'); hint = isDesk() ? t('Click the list at the top to see the articles you already read.') : t('Tap the list at the bottom to see the articles you already read.'); art = 's-sparkles'; }
@@ -421,7 +426,8 @@ function rowEl(a) {
         h('span', { class: 'truncate font-medium', text: sourceLabel(a) }),
         icon('o-chevron-right'),
         h('span', { class: 'flex-none', text: relTime(a.published_at) })),
-      a.audio ? h('span', { class: 'reading-time a-time', title: t('Podcast episode') }, icon('x-headphones'), lengthLabel(a.audio_duration))
+      a.snoozed_until && a.read ? h('span', { class: 'reading-time a-time a-snoozed', title: t('Snoozed') }, icon('o-clock'), whenLabel(a.snoozed_until))
+        : a.audio ? h('span', { class: 'reading-time a-time', title: t('Podcast episode') }, icon('x-headphones'), lengthLabel(a.audio_duration))
         : readingMinutes(a.words) ? h('span', { class: 'reading-time a-time', title: t('Reading time') }, icon('o-clock'), `${readingMinutes(a.words)} min`) : null,
       opensOnSite(a) ? icon('o-arrow-top-right-on-square', 'w-4 h-4 text-muted flex-none a-site') : null,
       a.starred ? icon('s-star', 'w-4 h-4 text-star flex-none a-star') : null),
@@ -470,12 +476,66 @@ function rowMenu(id) {
       { label: t('Mark the ones below as read'), icon: 'o-bars-arrow-down', tone: 'mint',
         disabled: idx === state.list.items.length - 1 && state.list.done,
         onSelect: () => markRange(id, 'below') },
+      a.snoozed_until && a.read
+        ? { label: t('Bring back now'), icon: 'o-arrow-uturn-left', tone: 'indigo', onSelect: () => unsnooze(a) }
+        : { label: t('Remind me later…'), icon: 'o-clock', tone: 'indigo', onSelect: () => snoozeArticle(a) },
       a.url ? { label: t('Open on the site'), icon: 'o-arrow-top-right-on-square', tone: 'indigo',
         onSelect: () => window.open(a.url, '_blank', 'noopener') } : null,
       a.saved ? { label: t('Remove from Read later'), icon: 'o-trash', destructive: true,
         onSelect: () => removeSavedRow(id) } : null,
     ].filter(Boolean),
   });
+}
+
+// ---- remind me later ----
+
+// snoozeArticle asks when, then puts the article off: it leaves the list
+// (and the reader) and waits in the Snoozed collection.
+export async function snoozeArticle(a) {
+  if (!a) return;
+  const until = await askSnooze(a.title);
+  if (!until) return;
+  try {
+    await put(`/api/articles/${a.id}/snooze`, { until });
+  } catch (e) { showError(e); return; }
+  sounds.play('read');
+  // Put off from the reader on the iPhone: back to the list it left.
+  if (state.articleId === a.id && state.cols === 1 && state.view === 'reader') ctx.back('reader');
+  await dropRow(a.id);
+  ctx.reloadSources();
+  toast(t('Snoozed until {0}', whenLabel(until)), 'success', {
+    icon: 'o-clock',
+    action: {
+      label: t('Undo'),
+      onClick: async () => {
+        await put(`/api/articles/${a.id}/snooze`, { until: 0 });
+        ctx.reloadSources();
+        rowsChanged();
+        return t('Back among the unread');
+      },
+    },
+  });
+}
+
+// unsnooze brings a snoozed article back now, unread.
+async function unsnooze(a) {
+  try {
+    await put(`/api/articles/${a.id}/snooze`, { until: 0 });
+  } catch (e) { showError(e); return; }
+  await dropRow(a.id);
+  ctx.reloadSources();
+  toast(t('Back among the unread'), 'success');
+}
+
+// dropRow takes an article out of the list on screen (and the reader).
+async function dropRow(id) {
+  const row = listEl.querySelector(`.arow[data-id="${id}"]`);
+  if (row) await motion.collapse([row]);
+  if (row) row.remove();
+  const i = state.list.items.findIndex((x) => x.id === id);
+  if (i >= 0) state.list.items.splice(i, 1);
+  if (state.articleId === id) ctx.closeArticle();
+  showEmpty();
 }
 
 // A page saved for later, removed for good.

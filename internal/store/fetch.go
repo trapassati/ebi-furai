@@ -276,7 +276,7 @@ func findDuplicate(tx *sql.Tx, userID, feedID, since int64, urlKey, tk, tk2 stri
 // except starred ones and the pages saved for later still to read.
 // Returns the number of deleted rows.
 func (s *Store) Cleanup(cutoff int64) (int64, error) {
-	res, err := s.DB.Exec(`DELETE FROM articles WHERE starred = 0 AND (saved = 0 OR read = 1) AND published_at < ? AND fetched_at < ?`, cutoff, cutoff)
+	res, err := s.DB.Exec(`DELETE FROM articles WHERE starred = 0 AND (saved = 0 OR read = 1) AND snoozed_until = 0 AND published_at < ? AND fetched_at < ?`, cutoff, cutoff)
 	if err != nil {
 		return 0, err
 	}
