@@ -2,7 +2,7 @@
 
 import { dockInBar } from '../desk.js';
 import { t } from '../i18n.js';
-import { get, patch, post } from '../api.js';
+import { api, get, patch, post } from '../api.js';
 import { state, findFeed } from '../state.js';
 import { getPrefs, onPrefsChange } from '../prefs.js';
 import { centerEmpty, clear, collapsingTitle, emptyBlock, feedIcon, keepPlace, fullDate, h, icon, iconButton, readingMinutes, showError, toast } from '../ui.js';
@@ -69,6 +69,10 @@ export function mountReader(pane, context) {
   collapsingTitle(scroller, feedTitleEl, () => 70);
   setupBook();
   keepPlace(scroller, '.reader-title, .article-body > *');
+  // The place in a long article is kept a moment after the scroll stops.
+  let timer = 0;
+  scroller.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(savePlace, 1500); }, { passive: true });
+  ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((ev) => scroller.addEventListener(ev, () => { userMoved = true; }, { passive: true }));
   showEmptyReader();
 }
 
@@ -83,6 +87,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 export function showEmptyReader() {
+  savePlace();
   stopListening();
   state.article = null;
   clear(wrap);
@@ -98,8 +103,10 @@ export function showEmptyReader() {
 let emptyEl = null;
 
 export async function showArticle(id) {
+  savePlace();
   const my = ++req;
   showFull = false;
+  pendingPlace = null;
   loadingFull = false;
   updateNav();
   const listItem = state.list.items.find((a) => a.id === id);
@@ -117,6 +124,12 @@ export async function showArticle(id) {
     const feed = findFeed(a.feed_id);
     const wantsFull = !!(feed && feed.feed.full_text && a.url && !videoOf(a.url));
     if (wantsFull && a.has_full) showFull = true;
+    // Left halfway last time (here or on another device): back to that place,
+    // in the same text (the full one, if it was shown).
+    if (a.position && a.progress > 0 && longEnough(a)) {
+      pendingPlace = a.position;
+      if (a.position.full && a.has_full) showFull = true;
+    }
     render();
     if (wantsFull && !a.has_full) toggleFull(true);
   } catch (e) {
@@ -192,6 +205,10 @@ function render() {
   updateToolbar();
   updateNav();
   if (goOn) carryOn(wrap);
+  placeSent = placeKey(a);
+  const pos = pendingPlace;
+  pendingPlace = null;
+  if (pos && !goOn) restorePlace(pos);
 }
 
 function updateToolbar() {
@@ -323,6 +340,127 @@ async function share() {
   } catch (e) {
     toast(a.url);
   }
+}
+
+// ---- the place left in a long article ----
+// Saved on the server (paragraph at the top of the screen and how far into
+// it), so the article opens there again, on this device or another one.
+
+const MIN_MINUTES = 3;
+let pendingPlace = null; // to restore once the article is on screen
+let placeSent = '';      // the last place sent for the open article
+let userMoved = false;   // the reader scrolled since the place was restored
+
+function longEnough(a) {
+  return readingMinutes(a.words) >= MIN_MINUTES;
+}
+
+const bodyBlocks = () => wrap.querySelectorAll('.article-body > *');
+// The text under the bar is hidden: the place starts just below it.
+function topInset() {
+  const bar = scroller.parentElement.querySelector(':scope > .bar');
+  const under = bar ? bar.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top : 0;
+  return Math.max(parseFloat(getComputedStyle(scroller).paddingTop) || 0, under) + 8;
+}
+
+// Where the reader is now: {position, progress}. progress 0: at the start
+// (nothing to keep); 100: read to the end.
+function currentPlace() {
+  const body = wrap.querySelector('.article-body');
+  if (!body) return null;
+  if (book) {
+    const p = pages > 1 ? page / (pages - 1) : 0;
+    const progress = page === 0 ? 0 : page >= pages - 1 ? 100 : Math.round(p * 100);
+    return { position: { b: 0, o: 0, p, full: showFull }, progress };
+  }
+  const sc = scroller.getBoundingClientRect();
+  const top = sc.top + topInset();
+  const range = scroller.scrollHeight - scroller.clientHeight;
+  const br = body.getBoundingClientRect();
+  if (br.bottom <= sc.bottom + 40) return { position: null, progress: 100 };
+  if (scroller.scrollTop < scroller.clientHeight / 2) return { position: null, progress: 0 };
+  const blocks = bodyBlocks();
+  let b = 0, o = 0;
+  for (let i = 0; i < blocks.length; i++) {
+    const r = blocks[i].getBoundingClientRect();
+    if (r.bottom > top) {
+      b = i;
+      o = r.height > 0 ? Math.min(Math.max((top - r.top) / r.height, 0), 1) : 0;
+      break;
+    }
+  }
+  const seen = br.height > 0 ? (sc.bottom - br.top) / br.height : 0;
+  const progress = Math.min(Math.max(Math.round(seen * 100), 1), 99);
+  return { position: { b, o: Math.round(o * 1000) / 1000, p: range > 0 ? Math.round(scroller.scrollTop / range * 1000) / 1000 : 0, full: showFull }, progress };
+}
+
+const placeKey = (a) => a ? `${a.id}:${a.progress || 0}:${JSON.stringify(a.position || null)}` : '';
+
+// savePlace sends the place of the open article when it changed. Read to
+// the end, or back at the start, a place kept before is forgotten.
+function savePlace() {
+  const a = state.article;
+  if (!a || !longEnough(a) || !wrap.querySelector('.article-body')) return;
+  const cur = currentPlace();
+  if (!cur) return;
+  let { position, progress } = cur;
+  if (progress === 100 || progress === 0 || !position) {
+    if (!a.progress) return;
+    position = null;
+    progress = 0;
+  }
+  const next = { ...a, position, progress };
+  const key = placeKey(next);
+  if (key === placeSent) return;
+  placeSent = key;
+  const item = state.list.items.find((x) => x.id === a.id);
+  a.position = position;
+  ctx.articleChanged(item || a, { progress });
+  api('PUT', `/api/articles/${a.id}/position`, { position, progress }, { raw: true, keepalive: true }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') savePlace(); });
+window.addEventListener('pagehide', () => savePlace());
+
+function restorePlace(pos) {
+  const a = state.article;
+  if (book) {
+    goPage(Math.round((pos.p || 0) * (pages - 1)), false);
+  } else {
+    const blocks = bodyBlocks();
+    const blk = !!pos.full === showFull ? blocks[pos.b] : null;
+    const go = () => {
+      motion.remeasure(scroller);
+      if (blk && blk.isConnected) {
+        const r = blk.getBoundingClientRect();
+        const sc = scroller.getBoundingClientRect();
+        motion.scrollTop(scroller, scroller.scrollTop + r.top - sc.top - topInset() + (pos.o || 0) * r.height);
+      } else {
+        motion.scrollTop(scroller, (pos.p || 0) * (scroller.scrollHeight - scroller.clientHeight));
+      }
+    };
+    go();
+    // Pictures that load afterwards move the text: stay on the paragraph
+    // until they are in, or the reader scrolls.
+    userMoved = false;
+    const body = wrap.querySelector('.article-body');
+    if (body) {
+      const ro = new ResizeObserver(() => { if (!userMoved && state.article === a) go(); });
+      ro.observe(body);
+      setTimeout(() => ro.disconnect(), 4000);
+    }
+  }
+  placeSent = placeKey(a);
+  toast(t('Back where you left off'), '', {
+    icon: 'o-bookmark',
+    duration: 5000,
+    action: {
+      label: t('Back to the top'),
+      onClick: () => {
+        userMoved = true;
+        if (book) goPage(0); else motion.scrollTo(scroller, 0);
+      },
+    },
+  });
 }
 
 // ---- book layout (iPhone Duo open, article at full width) ----

@@ -37,7 +37,7 @@ def reset():
         c.execute("UPDATE feeds SET error_count = 0, last_error = '', next_fetch_at = 4102444800")
         c.execute("DELETE FROM sessions")
         c.execute("DELETE FROM filters")
-        c.execute("UPDATE articles SET hidden_by = NULL, full_content = '', full_tried = 1, dup_of = NULL, words = 0")
+        c.execute("UPDATE articles SET hidden_by = NULL, full_content = '', full_tried = 1, dup_of = NULL, words = 0, position = '', progress = 0")
         c.execute("UPDATE users SET dedup = 1")
         c.execute("UPDATE feeds SET full_text = 0, open_web = 0, custom_title = ''")
         c.execute("DELETE FROM websub")

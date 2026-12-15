@@ -42,6 +42,13 @@ export function scrollTo(scroller, y) {
   else scroller.scrollTo({ top: to, behavior: reduced.matches ? 'auto' : 'smooth' });
 }
 
+// remeasure tells Lenis that the content changed size (an article just put
+// in), before placing it at a position it would otherwise clamp.
+export function remeasure(scroller) {
+  const lenis = lenisFor.get(scroller);
+  if (lenis) lenis.resize();
+}
+
 // scrollTop sets the position, keeping Lenis in sync.
 export function scrollTop(scroller, y = 0) {
   const lenis = lenisFor.get(scroller);

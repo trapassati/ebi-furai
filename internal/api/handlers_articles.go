@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -165,13 +166,18 @@ func (s *Server) handleUndoMarkAll(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) articleJSON(a *store.Article) map[string]any {
 	s.decorate(&a.ArticleSummary)
-	return map[string]any{
+	out := map[string]any{
 		"id": a.ID, "feed_id": a.FeedID, "feed_title": a.FeedTitle, "feed_has_icon": a.FeedHasIcon,
 		"title": a.Title, "url": a.URL, "author": a.Author, "published_at": a.PublishedAt, "preview": a.Preview,
 		"read": a.Read, "starred": a.Starred, "site_url": a.SiteURL, "thumbnail": a.Thumbnail,
 		"content": s.images.Rewrite(a.Content), "has_full": a.HasFull, "words": a.Words,
 		"full_content": s.images.Rewrite(a.FullContent), "saved": a.Saved,
 	}
+	if a.Progress > 0 && len(a.Position) > 0 {
+		out["progress"] = a.Progress
+		out["position"] = a.Position
+	}
+	return out
 }
 
 func (s *Server) handleGetArticle(w http.ResponseWriter, r *http.Request) {
@@ -243,6 +249,42 @@ func (s *Server) handleUpdateArticle(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, out)
 }
+
+// handleArticlePosition keeps where the user left an article (see
+// store.SetPosition). The app sends it when the reader leaves an article
+// halfway, and position null with progress 0 once it was read to the end.
+func (s *Server) handleArticlePosition(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Position *store.Position `json:"position"`
+		Progress int             `json:"progress"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if p := req.Position; p != nil && (p.B < 0 || p.B > 100000 || !unit(p.O) || !unit(p.P) || p.T < 0 || p.T > 86400*7 || math.IsNaN(p.T)) {
+		writeError(w, http.StatusBadRequest, "invalid position")
+		return
+	}
+	if req.Progress < 0 || req.Progress > 100 {
+		writeError(w, http.StatusBadRequest, "invalid progress")
+		return
+	}
+	if req.Progress == 100 {
+		req.Progress = 0 // read to the end
+	}
+	if err := s.store.SetPosition(userID(r), id, req.Position, req.Progress); err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// unit reports whether f is a number between 0 and 1.
+func unit(f float64) bool { return f >= 0 && f <= 1 }
 
 func (s *Server) handleFullText(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)

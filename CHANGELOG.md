@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Back where you left off**: a long article (3 minutes or more) left halfway opens again at the same paragraph,
+  on the iPhone, the iPad or the computer alike, with "Back to the top" in the message that says so. In the lists a
+  thin bar at the bottom of its card shows how much of it was read; reading it to the end forgets the place.
+
 ## 1.19.2
 
 - **iPad and iPhone, app on the Home Screen**: since iOS and iPadOS 26.1 the system draws a blurred band over the
