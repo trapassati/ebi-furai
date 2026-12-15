@@ -173,6 +173,11 @@ func (s *Server) articleJSON(a *store.Article) map[string]any {
 		"content": s.images.Rewrite(a.Content), "has_full": a.HasFull, "words": a.Words,
 		"full_content": s.images.Rewrite(a.FullContent), "saved": a.Saved,
 	}
+	if a.AudioURL != "" {
+		out["audio_url"] = a.AudioURL
+		out["audio_type"] = a.AudioType
+		out["audio_duration"] = a.AudioDuration
+	}
 	if a.Progress > 0 && len(a.Position) > 0 {
 		out["progress"] = a.Progress
 		out["position"] = a.Position

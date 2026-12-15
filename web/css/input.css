@@ -850,6 +850,32 @@ html.ios-app {
   .listen-next-label { flex: none; font-weight: 600; color: var(--c-accent); }
   .listen-next-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .listen-try { flex: none; padding: 0 calc(16px * var(--ui)); gap: calc(6px * var(--ui)); }
+  /* Podcasts: the card that plays an episode, and the player with its bar
+     to move in the episode along the top edge. */
+  .episode-card {
+    display: flex; align-items: center; gap: calc(14px * var(--ui)); margin: 0 0 calc(28px * var(--ui));
+    padding: calc(12px * var(--ui)); border-radius: calc(20px * var(--ui)); background: var(--c-raise); box-shadow: var(--shadow-card);
+  }
+  .episode-art { flex: none; width: calc(84px * var(--ui)); height: calc(84px * var(--ui)); border-radius: calc(14px * var(--ui)); object-fit: cover; }
+  .episode-art.none { display: flex; align-items: center; justify-content: center; color: var(--c-muted); background: var(--c-hover); }
+  .episode-info { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: calc(10px * var(--ui)); }
+  .episode-kind { display: flex; align-items: center; gap: calc(6px * var(--ui)); font-size: 0.8125rem; color: var(--c-muted); }
+  .episode-play { gap: calc(8px * var(--ui)); }
+  .episode-bar { height: calc(64px * var(--ui)); padding-top: calc(12px * var(--ui)); }
+  .episode-line { position: absolute; left: calc(22px * var(--ui)); right: calc(22px * var(--ui)); top: calc(5px * var(--ui)); height: calc(10px * var(--ui)); display: flex; align-items: center; }
+  .episode-where { min-width: calc(92px * var(--ui)); }
+  .episode-seek { -webkit-appearance: none; appearance: none; width: 100%; height: calc(10px * var(--ui)); margin: 0; background: transparent; cursor: pointer; }
+  .episode-seek::-webkit-slider-runnable-track {
+    height: calc(3px * var(--ui)); border-radius: 2px;
+    background: linear-gradient(to right, var(--c-accent) var(--fill, 0%), color-mix(in srgb, var(--c-muted) 25%, transparent) var(--fill, 0%));
+  }
+  .episode-seek::-moz-range-track { height: calc(3px * var(--ui)); border-radius: 2px; background: color-mix(in srgb, var(--c-muted) 25%, transparent); }
+  .episode-seek::-moz-range-progress { height: calc(3px * var(--ui)); border-radius: 2px; background: var(--c-accent); }
+  .episode-seek::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: calc(12px * var(--ui)); height: calc(12px * var(--ui)); margin-top: calc(-4.5px * var(--ui));
+    border-radius: 9999px; background: var(--c-accent); border: 0;
+  }
+  .episode-seek::-moz-range-thumb { width: calc(12px * var(--ui)); height: calc(12px * var(--ui)); border-radius: 9999px; background: var(--c-accent); border: 0; }
   .is-listening .reader-pad { height: calc(var(--safe-bottom) + calc(160px * var(--ui))); }
   .article-body .listen-run.speaking { -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .article-body .speaking, .reader-title.speaking {

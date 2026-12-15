@@ -10,6 +10,7 @@ import { status as offlineStatus, syncNow as offlineSync } from '../offline/inde
 import { actionSheet, centerEmpty, clear, collapsingTitle, confirmDialog, debounce, emptyBlock, feedIcon, h, icon, keepPlace, paperArt, readingMinutes, relTime, showError, toast } from '../ui.js';
 import * as motion from '../motion.js';
 import { listThumb, videoOf } from '../youtube.js';
+import { lengthLabel } from './podcast.js';
 import * as sounds from '../sounds.js';
 import { openSaveHelp, removeSaved } from './saved.js';
 
@@ -401,7 +402,7 @@ function openRow(id) {
 
 function rowLabel(a) {
   const mins = readingMinutes(a.words);
-  return (a.read ? '' : t('Unread. ')) + `${a.title}. ${sourceLabel(a)}, ${relTime(a.published_at)}` + (mins ? t('. {0} minutes read', mins) : '') + (a.progress ? t('. Read up to {0}%', a.progress) : '') + (opensOnSite(a) ? t('. Opens on the site') : '');
+  return (a.read ? '' : t('Unread. ')) + `${a.title}. ${sourceLabel(a)}, ${relTime(a.published_at)}` + (mins ? t('. {0} minutes read', mins) : '') + (a.audio ? t('. Podcast episode') + (a.audio_duration ? `, ${lengthLabel(a.audio_duration)}` : '') : '') + (a.progress ? t(a.audio ? '. Listened up to {0}%' : '. Read up to {0}%', a.progress) : '') + (opensOnSite(a) ? t('. Opens on the site') : '');
 }
 
 function rowEl(a) {
@@ -420,7 +421,8 @@ function rowEl(a) {
         h('span', { class: 'truncate font-medium', text: sourceLabel(a) }),
         icon('o-chevron-right'),
         h('span', { class: 'flex-none', text: relTime(a.published_at) })),
-      readingMinutes(a.words) ? h('span', { class: 'reading-time a-time', title: t('Reading time') }, icon('o-clock'), `${readingMinutes(a.words)} min`) : null,
+      a.audio ? h('span', { class: 'reading-time a-time', title: t('Podcast episode') }, icon('x-headphones'), lengthLabel(a.audio_duration))
+        : readingMinutes(a.words) ? h('span', { class: 'reading-time a-time', title: t('Reading time') }, icon('o-clock'), `${readingMinutes(a.words)} min`) : null,
       opensOnSite(a) ? icon('o-arrow-top-right-on-square', 'w-4 h-4 text-muted flex-none a-site') : null,
       a.starred ? icon('s-star', 'w-4 h-4 text-star flex-none a-star') : null),
     h('div', { class: 'flex gap-3' },

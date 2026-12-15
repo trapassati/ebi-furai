@@ -515,7 +515,7 @@ func buildArticle(it *gofeed.Item, feedBase *url.URL, siteURL string, cutoff int
 	if len(it.Authors) > 0 && it.Authors[0] != nil {
 		author = it.Authors[0].Name
 	}
-	return store.NewArticle{
+	a := store.NewArticle{
 		GUIDHash:    hashGUID(guid),
 		URL:         link,
 		Title:       content.Truncate(title, 500),
@@ -525,7 +525,104 @@ func buildArticle(it *gofeed.Item, feedBase *url.URL, siteURL string, cutoff int
 		Thumbnail:   thumbnail(it, clean, base),
 		PublishedAt: pub.Unix(),
 		Text:        text,
-	}, true
+	}
+	a.AudioURL, a.AudioType, a.AudioDuration = audioOf(it, base)
+	return a, true
+}
+
+// audioOf finds the audio file of a podcast episode: the first enclosure
+// (or media:content) that is audio, with its type and length in seconds
+// from itunes:duration. Episodes served over http are asked over https,
+// the only way a page served over https can play them.
+func audioOf(it *gofeed.Item, base *url.URL) (string, string, int) {
+	pick := func(u, typ string) (string, string, bool) {
+		typ = strings.ToLower(strings.TrimSpace(typ))
+		if typ != "" && !strings.HasPrefix(typ, "audio/") {
+			return "", "", false
+		}
+		u = content.ResolveURL(base, strings.TrimSpace(u))
+		if !content.IsHTTPURL(u) {
+			return "", "", false
+		}
+		if typ == "" && !audioExt(u) {
+			return "", "", false
+		}
+		if rest, ok := strings.CutPrefix(u, "http://"); ok {
+			u = "https://" + rest
+		}
+		return content.Truncate(u, 2000), content.Truncate(typ, 100), true
+	}
+	var src, typ string
+	for _, enc := range it.Enclosures {
+		if enc == nil {
+			continue
+		}
+		if u, t, ok := pick(enc.URL, enc.Type); ok {
+			src, typ = u, t
+			break
+		}
+	}
+	if media, ok := it.Extensions["media"]; ok && src == "" {
+		for _, e := range media["content"] {
+			if e.Attrs["medium"] != "audio" && !strings.HasPrefix(e.Attrs["type"], "audio/") {
+				continue
+			}
+			if u, t, ok := pick(e.Attrs["url"], e.Attrs["type"]); ok {
+				src, typ = u, t
+				break
+			}
+		}
+	}
+	if src == "" {
+		return "", "", 0
+	}
+	secs := 0
+	if it.ITunesExt != nil {
+		secs = parseDuration(it.ITunesExt.Duration)
+	}
+	return src, typ, secs
+}
+
+// audioExt reports whether an address names an audio file by its extension.
+func audioExt(u string) bool {
+	p := strings.ToLower(u)
+	if i := strings.IndexAny(p, "?#"); i >= 0 {
+		p = p[:i]
+	}
+	for _, ext := range []string{".mp3", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".wav", ".flac"} {
+		if strings.HasSuffix(p, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+// parseDuration reads itunes:duration: seconds ("3725") or [[HH:]MM:]SS.
+// 0 when missing or unreadable; at most a day.
+func parseDuration(s string) int {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0
+	}
+	if i := strings.IndexByte(s, '.'); i >= 0 {
+		s = s[:i] // fractions of a second
+	}
+	total := 0
+	parts := strings.Split(s, ":")
+	if len(parts) > 3 {
+		return 0
+	}
+	for _, p := range parts {
+		n, err := strconv.Atoi(strings.TrimSpace(p))
+		if err != nil || n < 0 {
+			return 0
+		}
+		total = total*60 + n
+	}
+	if total > 86400 {
+		return 0
+	}
+	return total
 }
 
 func thumbnail(it *gofeed.Item, clean string, base *url.URL) string {

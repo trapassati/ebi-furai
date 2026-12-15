@@ -13,6 +13,7 @@ import { enableImageViewer } from './imageviewer.js';
 import { sourceLabel } from './list.js';
 import { carryingOn, carryOn, listening, startListening, stopListening, supported as canListen } from './listen.js';
 import { dropLeadingThumb, pauseVideos, playerBlock, videoOf } from '../youtube.js';
+import { episodeCard, episodeOf, isEpisode, onProgress, play as playEpisode, stopEpisode, wantsAutoplay } from './podcast.js';
 
 let ctx;
 let navDir = 0; // +1 next, -1 previous: direction of the content animation
@@ -69,6 +70,11 @@ export function mountReader(pane, context) {
   collapsingTitle(scroller, feedTitleEl, () => 70);
   setupBook();
   keepPlace(scroller, '.reader-title, .article-body > *');
+  // The time left in an episode shows in the list too.
+  onProgress((a, progress) => {
+    const item = state.list.items.find((x) => x.id === a.id);
+    ctx.articleChanged(item || a, { progress });
+  });
   // The place in a long article is kept a moment after the scroll stops.
   let timer = 0;
   scroller.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(savePlace, 1500); }, { passive: true });
@@ -89,6 +95,7 @@ document.addEventListener('visibilitychange', () => {
 export function showEmptyReader() {
   savePlace();
   stopListening();
+  stopEpisode();
   state.article = null;
   clear(wrap);
   feedTitleEl.textContent = '';
@@ -163,6 +170,8 @@ function render() {
   const goOn = carryingOn() || keepListening;
   keepListening = false;
   if (!goOn) stopListening();
+  // Another article: the episode playing stops (its time is kept).
+  if (episodeOf() && episodeOf().id !== a.id) stopEpisode();
   clear(wrap);
   toolbar.classList.remove('hidden');
   motion.scrollTop(scroller, 0);
@@ -185,6 +194,8 @@ function render() {
   // A YouTube video: the player first, in place of the feed's thumbnail.
   const video = videoOf(a.url);
   if (video) wrap.append(playerBlock(a, video));
+  // A podcast episode: the card that plays it.
+  if (isEpisode(a)) wrap.append(episodeCard(a, episodeCtx()));
 
   const body = h('div', { class: 'article-body' });
   const html = showFull ? a.full_content : a.content;
@@ -209,6 +220,19 @@ function render() {
   const pos = pendingPlace;
   pendingPlace = null;
   if (pos && !goOn) restorePlace(pos);
+  // The next episode of continuous listening starts by itself.
+  if (wantsAutoplay(a)) playEpisode(a, episodeCtx());
+}
+
+function episodeCtx() {
+  return {
+    pane: scroller.parentElement,
+    next: () => {
+      const items = state.list.items;
+      return items[items.findIndex((x) => x.id === state.articleId) + 1] || null;
+    },
+    openNext: () => step(1),
+  };
 }
 
 function updateToolbar() {
@@ -247,6 +271,7 @@ export const readerActions = {
 
 function listen() {
   if (!state.article) return;
+  stopEpisode();
   startListening(scroller.parentElement, scroller, wrap, {
     book: () => book,
     next: () => {
@@ -352,7 +377,8 @@ let placeSent = '';      // the last place sent for the open article
 let userMoved = false;   // the reader scrolled since the place was restored
 
 function longEnough(a) {
-  return readingMinutes(a.words) >= MIN_MINUTES;
+  // An episode keeps its time in the episode instead (podcast.js).
+  return !isEpisode(a) && readingMinutes(a.words) >= MIN_MINUTES;
 }
 
 const bodyBlocks = () => wrap.querySelectorAll('.article-body > *');
