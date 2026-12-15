@@ -12,7 +12,7 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   time and a bar to move in the episode; the lock screen and Control Center have the controls too. The time where an
   episode stops is kept for every device (the list shows how much was heard), and with Continuous listening the next
   episode of the list follows. The list marks episodes with headphones and their length. The audio comes straight
-  from the podcast's site; episodes that arrived before this version play once the feed brings them again.
+  from the podcast's site. Episodes downloaded before this version stay plain articles: the new ones play.
 
 ## 1.19.2
 
