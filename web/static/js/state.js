@@ -54,6 +54,7 @@ export function sourceTitle(src) {
     case 'starred': return t('Starred');
     case 'all': return t('All articles');
     case 'saved': return t('Read later');
+    case 'snoozed': return t('Snoozed');
   }
   const [kind, raw] = src.split(':');
   const id = Number(raw);

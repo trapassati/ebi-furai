@@ -173,6 +173,12 @@ func (s *Server) articleJSON(a *store.Article) map[string]any {
 		"content": s.images.Rewrite(a.Content), "has_full": a.HasFull, "words": a.Words,
 		"full_content": s.images.Rewrite(a.FullContent), "saved": a.Saved,
 	}
+	if a.SnoozedUntil > 0 {
+		out["snoozed_until"] = a.SnoozedUntil
+	}
+	if a.PublishedOrig > 0 {
+		out["published_orig"] = a.PublishedOrig
+	}
 	if a.AudioURL != "" {
 		out["audio_url"] = a.AudioURL
 		out["audio_type"] = a.AudioType
@@ -282,6 +288,31 @@ func (s *Server) handleArticlePosition(w http.ResponseWriter, r *http.Request) {
 		req.Progress = 0 // read to the end
 	}
 	if err := s.store.SetPosition(userID(r), id, req.Position, req.Progress); err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// handleSnooze puts an article off until a time ("Remind me later"), or
+// brings it back now with until 0.
+func (s *Server) handleSnooze(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		Until int64 `json:"until"` // unix seconds
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	now := time.Now().Unix()
+	if req.Until != 0 && (req.Until <= now || req.Until > now+366*24*3600) {
+		writeError(w, http.StatusBadRequest, "choose a time in the future, within a year")
+		return
+	}
+	if err := s.store.Snooze(userID(r), id, req.Until); err != nil {
 		storeError(w, err)
 		return
 	}

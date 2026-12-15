@@ -398,7 +398,7 @@ const ctx = {
     const [kind, raw] = src.split(':');
     if (kind === 'feed') return !!findFeed(Number(raw));
     if (kind === 'folder') return !!findFolder(Number(raw));
-    return ['today', 'unread', 'starred', 'all', 'saved'].includes(src);
+    return ['today', 'unread', 'starred', 'all', 'saved'].includes(src) || (src === 'snoozed' && !!(state.sources && state.sources.snoozed));
   },
   async afterSourcesChanged() {
     await reloadSources();

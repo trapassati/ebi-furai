@@ -31,6 +31,11 @@ type ArticleSummary struct {
 	Audio       bool   `json:"audio,omitempty"`    // a podcast episode
 	// AudioDuration is the length of the episode in seconds (0 = unknown).
 	AudioDuration int `json:"audio_duration,omitempty"`
+	// SnoozedUntil: put off until then ("Remind me later"), 0 = not.
+	SnoozedUntil int64 `json:"snoozed_until,omitempty"`
+	// PublishedOrig is the real date of an article that came back from
+	// being snoozed (its published_at is the time it came back).
+	PublishedOrig int64 `json:"published_orig,omitempty"`
 }
 
 type Article struct {
@@ -58,7 +63,7 @@ type Selection struct {
 // ParseSource parses "today", "unread", "starred", "all", "saved", "feed:N", "folder:N".
 func ParseSource(src string) (kind string, id int64, err error) {
 	switch src {
-	case "today", "unread", "starred", "all", "saved":
+	case "today", "unread", "starred", "all", "saved", "snoozed":
 		return src, 0, nil
 	}
 	k, v, ok := strings.Cut(src, ":")
@@ -82,6 +87,8 @@ func (sel Selection) where() (string, []any) {
 		conds = append(conds, "a.read = 0")
 	case "starred":
 		conds = append(conds, "a.starred = 1")
+	case "snoozed":
+		conds = append(conds, "a.snoozed_until > 0")
 	case "feed":
 		conds = append(conds, "a.feed_id = ?")
 		args = append(args, sel.ID)
@@ -93,6 +100,11 @@ func (sel Selection) where() (string, []any) {
 		conds = append(conds, "a.saved = 1")
 	case "today", "unread", "all", "folder":
 		conds = append(conds, "a.saved = 0")
+	}
+	// Snoozed articles wait in their own collection. One marked as unread
+	// meanwhile (in Reeder, say) shows again: it comes back early.
+	if sel.Kind != "snoozed" {
+		conds = append(conds, "(a.snoozed_until = 0 OR a.read = 0)")
 	}
 	// A duplicate shows only in its own feed (or among the starred, if
 	// starred there): everywhere else the first copy stands for both.
@@ -137,17 +149,17 @@ type ListOptions struct {
 
 const summaryCols = `a.id, a.feed_id, COALESCE(NULLIF(f.custom_title, ''), NULLIF(f.title, ''), f.url), f.icon IS NOT NULL,
 	a.title, a.url, a.preview, a.thumbnail, a.published_at, a.read, a.starred, COALESCE(a.words, 0), a.saved, a.progress,
-	a.audio_url <> '', a.audio_duration`
+	a.audio_url <> '', a.audio_duration, a.snoozed_until, a.published_orig`
 
 func scanSummary(sc interface{ Scan(...any) error }, a *ArticleSummary) error {
 	return sc.Scan(&a.ID, &a.FeedID, &a.FeedTitle, &a.FeedHasIcon, &a.Title, &a.URL, &a.Preview, &a.Thumbnail,
-		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration)
+		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration, &a.SnoozedUntil, &a.PublishedOrig)
 }
 
 // ListArticles returns a page of articles and the cursor for the next one.
 func (s *Store) ListArticles(sel Selection, opt ListOptions) ([]*ArticleSummary, string, error) {
 	where, args := sel.where()
-	if opt.UnreadOnly && sel.Kind != "starred" {
+	if opt.UnreadOnly && sel.Kind != "starred" && sel.Kind != "snoozed" {
 		where += " AND a.read = 0"
 	}
 	if opt.StarredOnly {
@@ -296,7 +308,7 @@ func (s *Store) GetArticle(userID, id int64) (*Article, error) {
 	row := s.DB.QueryRow(`SELECT `+summaryCols+`, a.author, a.content, a.full_content, f.site_url, a.position, a.audio_url, a.audio_type
 		FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE a.id = ? AND a.user_id = ?`, id, userID)
 	err := row.Scan(&a.ID, &a.FeedID, &a.FeedTitle, &a.FeedHasIcon, &a.Title, &a.URL, &a.Preview, &a.Thumbnail,
-		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration,
+		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration, &a.SnoozedUntil, &a.PublishedOrig,
 		&a.Author, &a.Content, &a.FullContent, &a.SiteURL, &pos, &a.AudioURL, &a.AudioType)
 	if pos != "" {
 		a.Position = json.RawMessage(pos)
@@ -332,6 +344,49 @@ func (s *Store) ReadDuplicates(userID, id int64) ([]int64, error) {
 		ids = append(ids, x)
 	}
 	return ids, rows.Err()
+}
+
+// Snooze puts an article off until a time (unix seconds): it becomes read
+// (so it leaves the unread counts here and in Google Reader apps) and waits
+// in the Snoozed collection. until 0 brings it back now, unread.
+func (s *Store) Snooze(userID, id, until int64) error {
+	if until <= 0 {
+		return execOne(s.DB, `UPDATE articles SET snoozed_until = 0, read = 0 WHERE id = ? AND user_id = ? AND snoozed_until > 0`, id, userID)
+	}
+	return execOne(s.DB, `UPDATE articles SET snoozed_until = ?, read = 1 WHERE id = ? AND user_id = ?`, until, id, userID)
+}
+
+// Woken is an article that came back from being snoozed.
+type Woken struct {
+	UserID int64
+	ID     int64
+	Title  string
+}
+
+// WakeSnoozed brings back, unread and at the top of the lists, the
+// articles snoozed until now or before. Those already marked as unread
+// meanwhile only lose the snooze (they came back early).
+func (s *Store) WakeSnoozed(now int64) ([]Woken, error) {
+	if _, err := s.DB.Exec(`UPDATE articles SET snoozed_until = 0 WHERE snoozed_until > 0 AND read = 0`); err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.Query(`UPDATE articles SET read = 0, snoozed_until = 0,
+		published_orig = CASE WHEN published_orig = 0 THEN published_at ELSE published_orig END, published_at = ?1
+		WHERE snoozed_until > 0 AND snoozed_until <= ?1
+		RETURNING user_id, id, title`, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Woken
+	for rows.Next() {
+		var w Woken
+		if err := rows.Scan(&w.UserID, &w.ID, &w.Title); err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
 }
 
 // Position is where the reader was left in an article: B is the paragraph

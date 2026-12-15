@@ -64,7 +64,7 @@ func (s *Store) GetArticles(userID int64, ids []int64) ([]*Article, error) {
 		a := &Article{}
 		var pos string
 		if err := rows.Scan(&a.ID, &a.FeedID, &a.FeedTitle, &a.FeedHasIcon, &a.Title, &a.URL, &a.Preview, &a.Thumbnail,
-			&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration,
+			&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration, &a.SnoozedUntil, &a.PublishedOrig,
 			&a.Author, &a.Content, &a.FullContent, &a.SiteURL, &pos, &a.AudioURL, &a.AudioType); err != nil {
 			return nil, err
 		}

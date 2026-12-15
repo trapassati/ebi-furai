@@ -48,8 +48,9 @@ func RetentionCutoff(days int) int64 {
 }
 
 // ArticleCounts tells how many articles are stored and how many of them are
-// kept whatever their age (starred, or saved for later and not read yet).
+// kept whatever their age (starred, saved for later and not read yet, or
+// snoozed).
 func (s *Store) ArticleCounts() (total, kept int64, err error) {
-	err = s.DB.QueryRow(`SELECT COUNT(*), COALESCE(SUM(starred = 1 OR (saved = 1 AND read = 0)), 0) FROM articles`).Scan(&total, &kept)
+	err = s.DB.QueryRow(`SELECT COUNT(*), COALESCE(SUM(starred = 1 OR (saved = 1 AND read = 0) OR snoozed_until > 0), 0) FROM articles`).Scan(&total, &kept)
 	return total, kept, err
 }

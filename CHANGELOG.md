@@ -13,6 +13,12 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   episode stops is kept for every device (the list shows how much was heard), and with Continuous listening the next
   episode of the list follows. The list marks episodes with headphones and their length. The audio comes straight
   from the podcast's site. Episodes downloaded before this version stay plain articles: the new ones play.
+- **Remind me later**: put an article off until this evening, tomorrow morning, Saturday morning, next Monday or a
+  date and time of your choice, from its menu (long press or right click) or with the clock button of the reader.
+  Meanwhile it is out of the lists and the counts (Reeder and other Google Reader apps see it as read) and waits in
+  a **Snoozed** collection on the home, shown while something is there, where "Bring back now" ends it early. At its
+  time it comes back unread at the top of the lists, with one notification for the articles back together (not in
+  the quiet hours). The cleanup of old articles leaves snoozed ones alone.
 
 ## 1.19.2
 

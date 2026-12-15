@@ -46,6 +46,7 @@ type Sources struct {
 	TodayTotal int           `json:"today_total"`
 	Unread     int           `json:"unread"`
 	Starred    int           `json:"starred"`
+	Snoozed    int           `json:"snoozed"`     // articles put off until later
 	Saved      int           `json:"saved"`       // pages in "Read later" still to read
 	SavedTotal int           `json:"saved_total"` // all the pages in "Read later"
 	Folders    []*FolderInfo `json:"folders"`
@@ -61,9 +62,10 @@ func (s *Store) Sources(userID, todayStart int64) (*Sources, error) {
 		(SELECT COUNT(*) FROM articles WHERE user_id = ? AND read = 0 AND saved = 0),
 		(SELECT COUNT(*) FROM articles WHERE user_id = ? AND starred = 1),
 		(SELECT COUNT(*) FROM articles WHERE user_id = ? AND saved = 1 AND read = 0),
-		(SELECT COUNT(*) FROM articles WHERE user_id = ? AND saved = 1)`,
-		userID, todayStart, userID, todayStart, userID, userID, userID, userID).Scan(&out.Today, &out.TodayTotal, &out.Unread, &out.Starred,
-		&out.Saved, &out.SavedTotal)
+		(SELECT COUNT(*) FROM articles WHERE user_id = ? AND saved = 1),
+		(SELECT COUNT(*) FROM articles WHERE user_id = ? AND snoozed_until > 0 AND read = 1)`,
+		userID, todayStart, userID, todayStart, userID, userID, userID, userID, userID).Scan(&out.Today, &out.TodayTotal, &out.Unread, &out.Starred,
+		&out.Saved, &out.SavedTotal, &out.Snoozed)
 	if err != nil {
 		return nil, err
 	}
