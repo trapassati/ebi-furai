@@ -28,6 +28,9 @@ type ArticleSummary struct {
 	Words       int    `json:"words,omitempty"`    // for the reading time
 	Saved       bool   `json:"saved,omitempty"`    // in "Read later"
 	Progress    int    `json:"progress,omitempty"` // 1-99: left halfway (see SetPosition)
+	Audio       bool   `json:"audio,omitempty"`    // a podcast episode
+	// AudioDuration is the length of the episode in seconds (0 = unknown).
+	AudioDuration int `json:"audio_duration,omitempty"`
 }
 
 type Article struct {
@@ -37,6 +40,8 @@ type Article struct {
 	FullContent string `json:"full_content,omitempty"`
 	HasFull     bool   `json:"has_full"`
 	SiteURL     string `json:"site_url"`
+	AudioURL    string `json:"audio_url,omitempty"`
+	AudioType   string `json:"audio_type,omitempty"`
 	// Position is where the reader was left, as the app wrote it (JSON).
 	Position json.RawMessage `json:"position,omitempty"`
 }
@@ -131,11 +136,12 @@ type ListOptions struct {
 }
 
 const summaryCols = `a.id, a.feed_id, COALESCE(NULLIF(f.custom_title, ''), NULLIF(f.title, ''), f.url), f.icon IS NOT NULL,
-	a.title, a.url, a.preview, a.thumbnail, a.published_at, a.read, a.starred, COALESCE(a.words, 0), a.saved, a.progress`
+	a.title, a.url, a.preview, a.thumbnail, a.published_at, a.read, a.starred, COALESCE(a.words, 0), a.saved, a.progress,
+	a.audio_url <> '', a.audio_duration`
 
 func scanSummary(sc interface{ Scan(...any) error }, a *ArticleSummary) error {
 	return sc.Scan(&a.ID, &a.FeedID, &a.FeedTitle, &a.FeedHasIcon, &a.Title, &a.URL, &a.Preview, &a.Thumbnail,
-		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress)
+		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration)
 }
 
 // ListArticles returns a page of articles and the cursor for the next one.
@@ -287,10 +293,11 @@ func (s *Store) MarkUnread(userID int64, ids []int64) (int64, error) {
 func (s *Store) GetArticle(userID, id int64) (*Article, error) {
 	a := &Article{}
 	var pos string
-	row := s.DB.QueryRow(`SELECT `+summaryCols+`, a.author, a.content, a.full_content, f.site_url, a.position
+	row := s.DB.QueryRow(`SELECT `+summaryCols+`, a.author, a.content, a.full_content, f.site_url, a.position, a.audio_url, a.audio_type
 		FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE a.id = ? AND a.user_id = ?`, id, userID)
 	err := row.Scan(&a.ID, &a.FeedID, &a.FeedTitle, &a.FeedHasIcon, &a.Title, &a.URL, &a.Preview, &a.Thumbnail,
-		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Author, &a.Content, &a.FullContent, &a.SiteURL, &pos)
+		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration,
+		&a.Author, &a.Content, &a.FullContent, &a.SiteURL, &pos, &a.AudioURL, &a.AudioType)
 	if pos != "" {
 		a.Position = json.RawMessage(pos)
 	}

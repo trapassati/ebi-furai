@@ -157,6 +157,10 @@ type NewArticle struct {
 	Text        string // plain text for the full-text index
 	Read        bool   // a filter marked it as read
 	HiddenBy    int64  // the filter that hides it (HiddenShort: the feed hides Shorts), 0 = visible
+	// A podcast episode: its audio file, type and length in seconds.
+	AudioURL      string
+	AudioType     string
+	AudioDuration int
 }
 
 // HiddenShort is the hidden_by of a YouTube Short in a feed that hides
@@ -180,8 +184,9 @@ func (s *Store) InsertArticles(feedID, userID int64, fullText bool, items []NewA
 		return 0, err
 	}
 	ins, err := tx.Prepare(`INSERT INTO articles(feed_id, user_id, guid_hash, url, title, author, content, preview, thumbnail,
-		published_at, fetched_at, read, hidden_by, full_tried, words, url_key, title_key, title_key2, dup_of)
-		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(feed_id, guid_hash) DO NOTHING`)
+		published_at, fetched_at, read, hidden_by, full_tried, words, url_key, title_key, title_key2, dup_of,
+		audio_url, audio_type, audio_duration)
+		VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(feed_id, guid_hash) DO NOTHING`)
 	if err != nil {
 		return 0, err
 	}
@@ -215,7 +220,7 @@ func (s *Store) InsertArticles(feedID, userID int64, fullText bool, items []NewA
 		}
 		waitFull := fullText && a.URL != "" && !a.Read
 		res, err := ins.Exec(feedID, userID, a.GUIDHash, a.URL, a.Title, a.Author, a.Content, a.Preview, a.Thumbnail, a.PublishedAt, t,
-			a.Read, hidden, !waitFull, dedup.Words(a.Text), urlKey, tk, tk2, dupOf)
+			a.Read, hidden, !waitFull, dedup.Words(a.Text), urlKey, tk, tk2, dupOf, a.AudioURL, a.AudioType, a.AudioDuration)
 		if err != nil {
 			return 0, err
 		}

@@ -50,7 +50,7 @@ func (s *Store) GetArticles(userID int64, ids []int64) ([]*Article, error) {
 	for _, id := range ids {
 		args = append(args, id)
 	}
-	q := fmt.Sprintf(`SELECT %s, a.author, a.content, a.full_content, f.site_url, a.position
+	q := fmt.Sprintf(`SELECT %s, a.author, a.content, a.full_content, f.site_url, a.position, a.audio_url, a.audio_type
 		FROM articles a JOIN feeds f ON f.id = a.feed_id
 		WHERE a.user_id = ? AND a.id IN (%s)
 		ORDER BY a.published_at DESC, a.id DESC`, summaryCols, ph)
@@ -64,7 +64,8 @@ func (s *Store) GetArticles(userID int64, ids []int64) ([]*Article, error) {
 		a := &Article{}
 		var pos string
 		if err := rows.Scan(&a.ID, &a.FeedID, &a.FeedTitle, &a.FeedHasIcon, &a.Title, &a.URL, &a.Preview, &a.Thumbnail,
-			&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Author, &a.Content, &a.FullContent, &a.SiteURL, &pos); err != nil {
+			&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Audio, &a.AudioDuration,
+			&a.Author, &a.Content, &a.FullContent, &a.SiteURL, &pos, &a.AudioURL, &a.AudioType); err != nil {
 			return nil, err
 		}
 		if pos != "" {

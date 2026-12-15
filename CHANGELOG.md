@@ -7,6 +7,12 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - **Back where you left off**: a long article (3 minutes or more) left halfway opens again at the same paragraph,
   on the iPhone, the iPad or the computer alike, with "Back to the top" in the message that says so. In the lists a
   thin bar at the bottom of its card shows how much of it was read; reading it to the end forgets the place.
+- **Podcasts**: the episodes of a podcast feed play in the article. A card at the top (picture, length) starts
+  them, and a small player floats over the article: speed, back 15 seconds, play and pause, forward 30 seconds, the
+  time and a bar to move in the episode; the lock screen and Control Center have the controls too. The time where an
+  episode stops is kept for every device (the list shows how much was heard), and with Continuous listening the next
+  episode of the list follows. The list marks episodes with headphones and their length. The audio comes straight
+  from the podcast's site. Episodes downloaded before this version stay plain articles: the new ones play.
 
 ## 1.19.2
 
