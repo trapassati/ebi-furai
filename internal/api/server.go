@@ -156,6 +156,7 @@ func (s *Server) Routes() http.Handler {
 			r.Post("/articles/mark-read/undo", s.handleUndoMarkAll)
 			r.Get("/articles/{id}", s.handleGetArticle)
 			r.Patch("/articles/{id}", s.handleUpdateArticle)
+			r.Put("/articles/{id}/position", s.handleArticlePosition)
 			r.Post("/articles/{id}/fulltext", s.handleFullText)
 			r.Post("/saved", s.handleSavePage)
 			r.Delete("/saved/{id}", s.handleDeleteSaved)

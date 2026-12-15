@@ -305,6 +305,59 @@ def listen_to_article(browser):
     check(not pg.errors, "no page errors")
 
 
+def reading_position(browser):
+    aid = sql("SELECT id FROM articles ORDER BY length(content) DESC LIMIT 1")[0][0]
+    sql("UPDATE articles SET words = 3500 WHERE id = ?", aid)
+    place = lambda: sql("SELECT progress, position FROM articles WHERE id = ?", aid)[0]
+    scroll = "(y)=>{const s=document.querySelector('#pane-reader .pane-scroll');s.scrollTop=typeof y==='number'?y:s.scrollHeight;s.dispatchEvent(new Event('scroll'))}"
+    # The paragraph at the top of the reader (below the bar).
+    at_top = """()=>{const s=document.querySelector('#pane-reader .pane-scroll');const bar=s.parentElement.querySelector(':scope > .bar');const top=Math.max(s.getBoundingClientRect().top+parseFloat(getComputedStyle(s).paddingTop),bar?bar.getBoundingClientRect().bottom:0)+8;
+      const b=[...document.querySelectorAll('#pane-reader .article-body > *')];return b.findIndex(e=>e.getBoundingClientRect().bottom>top)}"""
+
+    # iPhone: halfway through a long article, the place is kept.
+    a = login(context(browser))
+    open_collection(a, 3)
+    a.click(f".arow[data-id='{aid}']")
+    a.wait_for_selector("#pane-reader .article-body")
+    a.wait_for_timeout(700)
+    a.evaluate(scroll, 3000)
+    a.wait_for_timeout(2200)
+    progress, pos = place()
+    check(10 < progress < 90 and '"b":' in pos, f"the place is saved ({progress}, {pos})")
+    left = a.evaluate(at_top)
+    a.click("#pane-reader button[aria-label=Indietro]")
+    a.wait_for_timeout(900)
+    bar = a.locator(f".arow[data-id='{aid}'] .a-progress")
+    check(bar.count() == 1, "the list shows how much was read")
+    check(f"{progress}%" in (a.get_attribute(f".arow[data-id='{aid}']", "aria-label") or ""), "and says it to VoiceOver")
+
+    # iPad: the article opens at the same paragraph, with a way back to the top.
+    b = login(context(browser, IPAD))
+    open_collection(b, 3)
+    b.click(f".arow[data-id='{aid}']")
+    b.wait_for_selector("#pane-reader .article-body")
+    b.wait_for_timeout(1200)
+    check(b.locator(".toast:has-text('Ripreso da dove eri')").count() == 1, "it says it went back to the place")
+    check(b.evaluate(at_top) == left, f"same paragraph at the top on the other device ({b.evaluate(at_top)} vs {left})")
+    check(b.locator(f".arow[data-id='{aid}'] .a-progress").count() == 1, "the bar shows in the iPad list too")
+    b.click(".toast-action:has-text('Torna all')")
+    b.wait_for_timeout(2600)
+    top = b.evaluate("document.querySelector('#pane-reader .pane-scroll').scrollTop")
+    check(top < 40, f"back to the top ({top})")
+    check(place()[0] == 0, f"at the start nothing is kept ({place()})")
+
+    # Halfway again, then to the end: read, the place is forgotten.
+    b.evaluate(scroll, 3000)
+    b.wait_for_timeout(2200)
+    check(place()[0] > 0, "halfway again: kept")
+    b.evaluate(scroll, None)
+    b.wait_for_timeout(2200)
+    check(place() == (0, ""), f"read to the end: forgotten ({place()})")
+    check(b.locator(f".arow[data-id='{aid}'] .a-progress").count() == 0, "the bar goes away")
+
+    check(not a.errors and not b.errors, "no page errors")
+
+
 def listen_settings(browser):
     ctx = context(browser)
     ctx.add_init_script(FAKE_SPEECH)
@@ -346,4 +399,4 @@ def voices_arrive_late(browser):
 
 
 if __name__ == "__main__":
-    run(mark_all_and_undo, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, listen_settings, voices_arrive_late)
+    run(mark_all_and_undo, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, reading_position, listen_settings, voices_arrive_late)

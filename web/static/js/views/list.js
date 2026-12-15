@@ -401,7 +401,7 @@ function openRow(id) {
 
 function rowLabel(a) {
   const mins = readingMinutes(a.words);
-  return (a.read ? '' : t('Unread. ')) + `${a.title}. ${sourceLabel(a)}, ${relTime(a.published_at)}` + (mins ? t('. {0} minutes read', mins) : '') + (opensOnSite(a) ? t('. Opens on the site') : '');
+  return (a.read ? '' : t('Unread. ')) + `${a.title}. ${sourceLabel(a)}, ${relTime(a.published_at)}` + (mins ? t('. {0} minutes read', mins) : '') + (a.progress ? t('. Read up to {0}%', a.progress) : '') + (opensOnSite(a) ? t('. Opens on the site') : '');
 }
 
 function rowEl(a) {
@@ -428,7 +428,8 @@ function rowEl(a) {
         h('div', { class: 'a-title font-semibold leading-snug line-clamp-3', text: a.title }),
         a.preview ? h('div', { class: 'a-preview text-soft leading-snug line-clamp-2 mt-1', text: a.preview }) : null),
       thumb),
-    video ? listThumb(a, video) : null);
+    video ? listThumb(a, video) : null,
+    progressBar(a));
   const bg = h('div', { class: 'arow-bg' },
     h('div', { class: 'left' }, icon('s-star'), h('span', { text: a.starred ? t('Remove') : t('Star') })),
     h('div', { class: 'right' }, h('span', { text: a.read ? t('Unread|one') : t('Read|one') }), icon('o-check-circle')));
@@ -438,6 +439,15 @@ function rowEl(a) {
   }, bg, main);
   longPress(row, () => rowMenu(a.id));
   return row;
+}
+
+// A long article left halfway: a thin bar at the bottom of its card says how
+// much of it was read (the reader takes you back there).
+function progressBar(a) {
+  if (!a.progress) return null;
+  const fill = h('span', { class: 'a-progress-fill' });
+  fill.style.width = `${Math.min(Math.max(a.progress, 4), 99)}%`;
+  return h('div', { class: 'a-progress', 'aria-hidden': 'true' }, fill);
 }
 
 // ---- menu of an article (long press, right click) ----

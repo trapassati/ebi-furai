@@ -2,6 +2,7 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -24,8 +25,9 @@ type ArticleSummary struct {
 	PublishedAt int64  `json:"published_at"`
 	Read        bool   `json:"read"`
 	Starred     bool   `json:"starred"`
-	Words       int    `json:"words,omitempty"` // for the reading time
-	Saved       bool   `json:"saved,omitempty"` // in "Read later"
+	Words       int    `json:"words,omitempty"`    // for the reading time
+	Saved       bool   `json:"saved,omitempty"`    // in "Read later"
+	Progress    int    `json:"progress,omitempty"` // 1-99: left halfway (see SetPosition)
 }
 
 type Article struct {
@@ -35,6 +37,8 @@ type Article struct {
 	FullContent string `json:"full_content,omitempty"`
 	HasFull     bool   `json:"has_full"`
 	SiteURL     string `json:"site_url"`
+	// Position is where the reader was left, as the app wrote it (JSON).
+	Position json.RawMessage `json:"position,omitempty"`
 }
 
 // Selection identifies a set of articles: a smart feed, a folder or a feed.
@@ -127,11 +131,11 @@ type ListOptions struct {
 }
 
 const summaryCols = `a.id, a.feed_id, COALESCE(NULLIF(f.custom_title, ''), NULLIF(f.title, ''), f.url), f.icon IS NOT NULL,
-	a.title, a.url, a.preview, a.thumbnail, a.published_at, a.read, a.starred, COALESCE(a.words, 0), a.saved`
+	a.title, a.url, a.preview, a.thumbnail, a.published_at, a.read, a.starred, COALESCE(a.words, 0), a.saved, a.progress`
 
 func scanSummary(sc interface{ Scan(...any) error }, a *ArticleSummary) error {
 	return sc.Scan(&a.ID, &a.FeedID, &a.FeedTitle, &a.FeedHasIcon, &a.Title, &a.URL, &a.Preview, &a.Thumbnail,
-		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved)
+		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress)
 }
 
 // ListArticles returns a page of articles and the cursor for the next one.
@@ -282,10 +286,14 @@ func (s *Store) MarkUnread(userID int64, ids []int64) (int64, error) {
 
 func (s *Store) GetArticle(userID, id int64) (*Article, error) {
 	a := &Article{}
-	row := s.DB.QueryRow(`SELECT `+summaryCols+`, a.author, a.content, a.full_content, f.site_url
+	var pos string
+	row := s.DB.QueryRow(`SELECT `+summaryCols+`, a.author, a.content, a.full_content, f.site_url, a.position
 		FROM articles a JOIN feeds f ON f.id = a.feed_id WHERE a.id = ? AND a.user_id = ?`, id, userID)
 	err := row.Scan(&a.ID, &a.FeedID, &a.FeedTitle, &a.FeedHasIcon, &a.Title, &a.URL, &a.Preview, &a.Thumbnail,
-		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Author, &a.Content, &a.FullContent, &a.SiteURL)
+		&a.PublishedAt, &a.Read, &a.Starred, &a.Words, &a.Saved, &a.Progress, &a.Author, &a.Content, &a.FullContent, &a.SiteURL, &pos)
+	if pos != "" {
+		a.Position = json.RawMessage(pos)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -317,6 +325,37 @@ func (s *Store) ReadDuplicates(userID, id int64) ([]int64, error) {
 		ids = append(ids, x)
 	}
 	return ids, rows.Err()
+}
+
+// Position is where the reader was left in an article: B is the paragraph
+// at the top of the screen, O how far into it (0-1), P how far into the
+// whole article (0-1, for layouts made of pages), Full whether the full
+// text was shown. T is the time in an audio episode, in seconds.
+type Position struct {
+	B    int     `json:"b"`
+	O    float64 `json:"o"`
+	P    float64 `json:"p"`
+	Full bool    `json:"full,omitempty"`
+	T    float64 `json:"t,omitempty"`
+}
+
+// SetPosition keeps where the user left an article, and how much of it was
+// read (1-99). A nil position, or progress 0, forgets it: the article was
+// read to the end or never left halfway.
+func (s *Store) SetPosition(userID, id int64, pos *Position, progress int) error {
+	text := ""
+	if pos == nil || progress <= 0 {
+		progress = 0
+	} else {
+		b, err := json.Marshal(pos)
+		if err != nil {
+			return err
+		}
+		text = string(b)
+		progress = min(progress, 99)
+	}
+	return execOne(s.DB, `UPDATE articles SET position = ?, progress = ? WHERE id = ? AND user_id = ?`,
+		text, progress, id, userID)
 }
 
 func (s *Store) SetStarred(userID, id int64, starred bool) error {

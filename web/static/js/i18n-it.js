@@ -764,4 +764,7 @@ export const IT = {
   "{0} old articles deleted": "{0} articoli vecchi cancellati",
   "Saved": "Salvato",
   "The site has no feed: Ebi Furai builds one from its pages": "Il sito non ha un feed: Ebi Furai ne crea uno dalle sue pagine",
+  "Back where you left off": "Ripreso da dove eri",
+  "Back to the top": "Torna all'inizio",
+  ". Read up to {0}%": ". Letto fino al {0}%",
 };

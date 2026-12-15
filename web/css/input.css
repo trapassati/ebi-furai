@@ -577,6 +577,13 @@ html.ios-app {
   }
   .arow.selected:focus-visible { outline: none; } /* the ring already shows it */
   .arow.selected .arow-main { background: color-mix(in srgb, var(--c-raise) 94%, #1f5bff); }
+  /* how much of a long article was read, when it was left halfway */
+  .a-progress {
+    position: absolute; left: 16px; right: 16px; bottom: 7px; height: 3px; border-radius: 2px;
+    background: color-mix(in srgb, var(--c-muted) 18%, transparent); overflow: hidden; pointer-events: none;
+  }
+  .a-progress-fill { display: block; height: 100%; border-radius: inherit; background: var(--c-accent); }
+  .arow.read .a-progress-fill { background: color-mix(in srgb, var(--c-accent) 70%, var(--c-muted)); }
   /* list text follows the "List text" setting (--list-scale, per device) */
   .a-title { font-size: calc(1rem * var(--list-scale, 1)); transition: color 450ms ease; }
   .a-preview { font-size: calc(0.875rem * var(--list-scale, 1)); }
