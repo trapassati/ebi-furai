@@ -2,7 +2,7 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.20.0
 
 - **Back where you left off**: a long article (3 minutes or more) left halfway opens again at the same paragraph,
   on the iPhone, the iPad or the computer alike, with "Back to the top" in the message that says so. In the lists a
