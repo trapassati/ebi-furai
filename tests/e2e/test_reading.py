@@ -10,7 +10,6 @@ def mark_all_and_undo(browser):
     pg = login(context(browser))
     open_collection(pg, 0)
     pg.click("#pane-list button[aria-label='Segna tutto come letto']")
-    pg.click(".confirm button:has-text('Segna come letti')")
     # The counter rolls down to zero (0.9 s), long before the server answers.
     for _ in range(12):
         pg.wait_for_timeout(100)
@@ -20,10 +19,42 @@ def mark_all_and_undo(browser):
     pg.wait_for_selector("#pane-list .empty-papers", state="visible", timeout=8000)
     check(unread() == 0, "server: everything read")
     check(sql("SELECT COALESCE(SUM(opens), 0) FROM feed_opens")[0][0] == opens, "marking all as read is not opening")
-    pg.click(".toast-action")
+    check(pg.locator(".confirm").count() == 0, "no question first: the countdown is the way back")
+    check(pg.locator(".toast").count() == 0, "no pill with Annulla any more")
+    btn = "#pane-list .dock button.mark-countdown"
+    check(pg.locator(btn).get_attribute("aria-label") == "Annulla", "the ✓ turns into Annulla while it counts down")
+    check(pg.locator(f"{btn} use").first.get_attribute("href") == "#o-arrow-uturn-left", "with the undo arrow")
+    pg.click(btn)
     pg.wait_for_timeout(2500)
     check(unread() == before, f"undo brings back exactly {before} articles (the 5 read before stay read)")
     check(pg.locator("#pane-list .arow:not(.read)").count() > 0, "the list shows them again")
+    check(pg.locator("#pane-list button[aria-label='Segna tutto come letto']:not(.mark-countdown)").count() == 1, "and the ✓ is back")
+    # Left alone, the countdown ends by itself after 5 seconds and the marking stays.
+    pg.click("#pane-list button[aria-label='Segna tutto come letto']")
+    pg.wait_for_timeout(1000)
+    offset = pg.evaluate("parseFloat(getComputedStyle(document.querySelector('#pane-list .mark-timer circle')).strokeDashoffset)")
+    check(10 < offset < 40, f"the ring empties as the seconds go ({offset})")
+    pg.wait_for_timeout(4600)
+    check(pg.locator("#pane-list .dock button.mark-countdown").count() == 0, "after 5 s the countdown is over")
+    check(unread() == 0, "and everything stays read")
+    pg.keyboard.press("Escape")  # nothing to undo any more: Esc only goes back
+    pg.wait_for_timeout(1500)
+    check(unread() == 0, "Esc after the countdown undoes nothing")
+    check(not pg.errors, "no page errors")
+
+
+def mark_all_undo_keyboard(browser):
+    pg = login(context(browser, IPAD))
+    open_collection(pg, 0)
+    before = unread()
+    pg.keyboard.press("Shift+A")
+    pg.wait_for_selector("#pane-list .dock button.mark-countdown")
+    pg.wait_for_timeout(1500)
+    check(unread() == 0, "⇧A marks everything")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(2500)
+    check(unread() == before, "Esc during the countdown undoes it")
+    check(pg.locator("#pane-list .dock button.mark-countdown").count() == 0, "and the countdown stops")
     check(not pg.errors, "no page errors")
 
 
@@ -49,7 +80,6 @@ def empty_states_aligned(browser):
     pg.click("#pane-list .arow >> nth=0")
     pg.wait_for_selector("#pane-reader .article-body")
     pg.click("#pane-list button[aria-label='Segna tutto come letto']")
-    pg.click(".confirm button:has-text('Segna come letti')")
     pg.wait_for_selector("#pane-list .empty-papers", state="visible", timeout=8000)
     pg.wait_for_timeout(1000)
     tops = pg.evaluate("[...document.querySelectorAll('.empty-title')].filter(e=>e.offsetParent).map(e=>Math.round(e.getBoundingClientRect().top))")
@@ -167,7 +197,6 @@ def sound_effects(browser):
     check(sounds() == 1, "marking as read plays the drop")
     pg.evaluate("window.__snd = 0")
     pg.click("#pane-list button[aria-label='Segna tutto come letto']")
-    pg.click(".confirm button:has-text('Segna come letti')")
     pg.wait_for_timeout(500)
     check(sounds() == 1, "mark all as read plays the swoosh")
     check(not pg.errors, "no page errors")
@@ -399,4 +428,4 @@ def voices_arrive_late(browser):
 
 
 if __name__ == "__main__":
-    run(mark_all_and_undo, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, reading_position, listen_settings, voices_arrive_late)
+    run(mark_all_and_undo, mark_all_undo_keyboard, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, reading_position, listen_settings, voices_arrive_late)
