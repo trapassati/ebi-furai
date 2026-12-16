@@ -387,6 +387,36 @@ def reading_position(browser):
     check(not a.errors and not b.errors, "no page errors")
 
 
+def reading_position_kept_on_back(browser):
+    # iPhone: back to the list right after the reader moved (the jump to the
+    # place kept, or a scroll): the hidden reader must not forget the place.
+    aid = sql("SELECT id FROM articles ORDER BY length(content) DESC LIMIT 1")[0][0]
+    sql("UPDATE articles SET words = 3500, read = 0 WHERE id = ?", aid)
+    place = lambda: sql("SELECT progress, position FROM articles WHERE id = ?", aid)[0]
+    scroll = "(y)=>{const s=document.querySelector('#pane-reader .pane-scroll');s.scrollTop=y;s.dispatchEvent(new Event('scroll'))}"
+    a = login(context(browser))
+    open_collection(a, 3)
+    a.click(f".arow[data-id='{aid}']")
+    a.wait_for_selector("#pane-reader .article-body")
+    a.wait_for_timeout(700)
+    a.evaluate(scroll, 3000)
+    a.wait_for_timeout(300)
+    a.click("#pane-reader button[aria-label=Indietro]")
+    a.wait_for_timeout(3000)
+    progress, pos = place()
+    check(10 < progress < 90, f"going back at once keeps the place ({progress}, {pos})")
+    bar = a.locator(f".arow[data-id='{aid}'] .a-progress")
+    check(bar.count() == 1, "the bar stays in the list")
+    # Opened again: back to the place, and back to the list at once.
+    a.click(f".arow[data-id='{aid}']")
+    a.wait_for_selector(".toast:has-text('Ripreso da dove eri')")
+    a.click("#pane-reader button[aria-label=Indietro]")
+    a.wait_for_timeout(3500)
+    check(place()[0] == progress, f"reopened and left: still kept ({place()})")
+    check(bar.count() == 1, "the bar is still there a few seconds later")
+    check(not a.errors, "no page errors")
+
+
 def listen_settings(browser):
     ctx = context(browser)
     ctx.add_init_script(FAKE_SPEECH)
@@ -428,4 +458,4 @@ def voices_arrive_late(browser):
 
 
 if __name__ == "__main__":
-    run(mark_all_and_undo, mark_all_undo_keyboard, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, reading_position, listen_settings, voices_arrive_late)
+    run(mark_all_and_undo, mark_all_undo_keyboard, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, reading_position, reading_position_kept_on_back, listen_settings, voices_arrive_late)

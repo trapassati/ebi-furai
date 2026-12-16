@@ -77,8 +77,7 @@ export function mountReader(pane, context) {
     ctx.articleChanged(item || a, { progress });
   });
   // The place in a long article is kept a moment after the scroll stops.
-  let timer = 0;
-  scroller.addEventListener('scroll', () => { clearTimeout(timer); timer = setTimeout(savePlace, 1500); }, { passive: true });
+  scroller.addEventListener('scroll', () => { clearTimeout(placeTimer); placeTimer = setTimeout(savePlace, 1500); }, { passive: true });
   ['touchstart', 'wheel', 'keydown', 'pointerdown'].forEach((ev) => scroller.addEventListener(ev, () => { userMoved = true; }, { passive: true }));
   showEmptyReader();
 }
@@ -421,6 +420,16 @@ function currentPlace() {
   return { position: { b, o: Math.round(o * 1000) / 1000, p: range > 0 ? Math.round(scroller.scrollTop / range * 1000) / 1000 : 0, full: showFull }, progress };
 }
 
+let placeTimer = 0;
+
+// The reader is leaving the screen (back to the list on the iPhone): the
+// place is taken now, while it can still be measured. Once the pane is
+// hidden every size is 0, which would read as "read to the end" and forget it.
+export function saveReaderPlace() {
+  clearTimeout(placeTimer);
+  savePlace();
+}
+
 const placeKey = (a) => a ? `${a.id}:${a.progress || 0}:${JSON.stringify(a.position || null)}` : '';
 
 // savePlace sends the place of the open article when it changed. Read to
@@ -428,6 +437,7 @@ const placeKey = (a) => a ? `${a.id}:${a.progress || 0}:${JSON.stringify(a.posit
 function savePlace() {
   const a = state.article;
   if (!a || !longEnough(a) || !wrap.querySelector('.article-body')) return;
+  if (!scroller.clientHeight) return; // hidden: nothing to measure
   const cur = currentPlace();
   if (!cur) return;
   let { position, progress } = cur;
