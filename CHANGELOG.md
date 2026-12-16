@@ -8,6 +8,8 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   longer shows a message with Undo. It turns into the undo arrow while a ring around it empties for 5 seconds:
   pressing it then brings back as unread exactly the articles that were marked (on the keyboard ⇧A again, or Esc).
   After pulling up at the end of the list, undoing also goes back to the list that was marked.
+- Updated libraries: gofeed 1.7.0 (images from `media:thumbnail` and `media:content` in more feeds, clearer error
+  when a site answers with a web page instead of a feed) and golang.org/x/crypto 0.60.0.
 
 ## 1.20.0
 
