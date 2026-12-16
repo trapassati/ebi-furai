@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.21.0
+
+- **Mark all as read, undone from the same button**: the ✓ at the bottom of the list no longer asks first and no
+  longer shows a message with Undo. It turns into the undo arrow while a ring around it empties for 5 seconds:
+  pressing it then brings back as unread exactly the articles that were marked (on the keyboard ⇧A again, or Esc).
+  After pulling up at the end of the list, undoing also goes back to the list that was marked.
+
 ## 1.20.0
 
 - **Back where you left off**: a long article (3 minutes or more) left halfway opens again at the same paragraph,
