@@ -7,7 +7,7 @@ import { longPress, pullAtEnd, pullToRefresh, rowSwipe } from '../gestures.js';
 import { getPrefs, onPrefsChange, setPref } from '../prefs.js';
 import { state, sourceTitle, findFeed, findFolder } from '../state.js';
 import { status as offlineStatus, syncNow as offlineSync } from '../offline/index.js';
-import { actionSheet, centerEmpty, clear, collapsingTitle, confirmDialog, debounce, emptyBlock, feedIcon, h, icon, keepPlace, paperArt, readingMinutes, relTime, showError, toast } from '../ui.js';
+import { actionSheet, centerEmpty, clear, collapsingTitle, debounce, emptyBlock, feedIcon, h, icon, keepPlace, paperArt, readingMinutes, relTime, showError, toast } from '../ui.js';
 import * as motion from '../motion.js';
 import { listThumb, videoOf } from '../youtube.js';
 import { lengthLabel } from './podcast.js';
@@ -37,7 +37,7 @@ export function mountList(pane, context) {
   filterBtns = [fbtn('starred', t('Starred only')), fbtn('unread', t('Unread|filter')), fbtn('all', t('All articles'))];
   searchBtn = h('button', { class: 'gbtn glass', 'aria-label': t('Search'), onclick: toggleSearch }, icon('o-magnifying-glass'));
   const dock = h('footer', { class: 'dock' },
-    markBtn = h('button', { class: 'gbtn glass', 'aria-label': t('Mark all as read'), dataset: { key: '⇧A' }, onclick: () => markAllRead() }, icon('o-check-circle')),
+    markBtn = h('button', { class: 'gbtn glass', 'aria-label': t('Mark all as read'), dataset: { key: '⇧A' }, onclick: markOrUndo }, icon('o-check-circle')),
     h('div', { class: 'dock-group glass', role: 'group', 'aria-label': t('Filter') }, filterBtns),
     searchBtn);
 
@@ -85,10 +85,11 @@ export function mountList(pane, context) {
   // At the end of the whole list (everything loaded), pulling up "charges"
   // the ✓ of the dock and asks the same question, then goes to "Non letti".
   pullAtEnd(scroller, {
-    canStart: () => state.list.done && !state.list.loading && !marking && canMarkAll(),
+    canStart: () => state.list.done && !state.list.loading && !marking && !countdown && canMarkAll(),
     onTrigger: () => markAllRead({ then: 'unread' }),
     button: markBtn,
   });
+  markTimer = timerRing(markBtn);
 
   rowSwipe(listEl, {
     onLeft: (row) => toggle(Number(row.dataset.id), 'read'),
@@ -247,7 +248,7 @@ function canMarkAll() {
 }
 
 function syncMarkBtn() {
-  if (markBtn) markBtn.disabled = !canMarkAll();
+  if (markBtn) markBtn.disabled = !countdown && !canMarkAll();
 }
 
 // listHasStale: the list shows articles its filter now excludes (read ones
@@ -659,7 +660,17 @@ async function toggle(id, field) {
 }
 
 // For the keyboard shortcuts.
-export function markAllReadShortcut() { return canMarkAll() ? markAllRead() : undefined; }
+export function markAllReadShortcut() {
+  if (countdown) return countdown.undo();
+  return canMarkAll() ? markAllRead() : undefined;
+}
+// Esc while the ✓ counts down: undo. True when it did.
+export function undoMarkAllShortcut() {
+  if (!countdown) return false;
+  countdown.undo();
+  return true;
+}
+function markOrUndo() { return countdown ? countdown.undo() : markAllRead(); }
 export function openListSearch() {
   if (state.list.searchOpen) searchInput.focus();
   else toggleSearch();
@@ -669,14 +680,6 @@ export function openListSearch() {
 // by itself when it is already that one).
 async function markAllRead({ then = '' } = {}) {
   if (!canMarkAll()) return;
-  const name = sourceTitle(state.source);
-  const ok = await confirmDialog({
-    title: t('Mark everything as read?'),
-    message: state.list.query ? t('Search results in "{0}"', name) : t('All articles in "{0}"', name),
-    okLabel: t('Mark as read|filter'),
-    icon: 'o-check',
-  });
-  if (!ok) return;
   if (pendingReads.size) flushReads(true);
   sounds.play('allread');
   // Everything on screen changes at once; the server and the offline copy
@@ -709,12 +712,86 @@ async function markAllRead({ then = '' } = {}) {
   // The new list waits for the marking (loadMore awaits `marking`), so it
   // never shows as unread what has just been marked.
   if (then && then !== source) greyed.then(() => { if (state.source === source) ctx.selectSource(then); });
-  // A few seconds to change one's mind: "Annulla" brings back as unread
-  // exactly the articles this operation marked.
-  toast(t('Everything marked as read'), 'success', {
-    duration: 6000,
-    action: { label: t('Undo'), onClick: () => undoMarkAll(posted, job, source, then) },
-  });
+  // A few seconds to change one's mind, on the ✓ itself: pressing it while
+  // it empties brings back as unread exactly the articles this operation
+  // marked. No question before: this is the way back.
+  const c = startCountdown(() => undoMarkAll(posted, job, source, then));
+  // Failed, or queued offline: there is nothing the server can undo.
+  posted.then((r) => { if (!r || !r.undo) stopCountdown(c); });
+}
+
+// ---- the countdown on the ✓ ----
+// While it runs the button shows the "undo" arrow and a ring around it
+// empties; at the end the ✓ comes back.
+const UNDO_MS = 5000;
+let countdown = null;
+let markTimer = null;
+
+// A second ring next to the one the pull at the end fills (gestures.js):
+// that one is reset by every touch, this one belongs to the countdown.
+function timerRing(button) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('class', 'pte-ring mark-timer');
+  svg.setAttribute('viewBox', '0 0 48 48');
+  svg.setAttribute('aria-hidden', 'true');
+  const ring = document.createElementNS(ns, 'circle');
+  ring.setAttribute('cx', '24'); ring.setAttribute('cy', '24'); ring.setAttribute('r', '22.5');
+  ring.setAttribute('pathLength', '100');
+  svg.appendChild(ring);
+  button.appendChild(svg);
+  return ring;
+}
+
+function setMarkIcon(name, cls = '') {
+  const old = markBtn.querySelector('svg:not(.pte-ring)');
+  const next = icon(name, cls);
+  if (old) old.replaceWith(next); else markBtn.prepend(next);
+}
+
+function startCountdown(onUndo) {
+  stopCountdown();
+  const c = {};
+  c.timer = setTimeout(() => stopCountdown(c), UNDO_MS);
+  c.undo = async () => {
+    if (c.busy || countdown !== c) return;
+    c.busy = true;
+    clearTimeout(c.timer);
+    markBtn.classList.add('mark-undoing');
+    setMarkIcon('o-arrow-path', 'spin');
+    try {
+      const answer = await onUndo();
+      // Only what went wrong is told: the dots coming back say the rest.
+      if (answer && answer.message) toast(answer.message, '', { icon: answer.icon });
+    } catch (e) {
+      showError(e);
+    }
+    stopCountdown(c);
+  };
+  countdown = c;
+  markBtn.classList.add('mark-countdown');
+  markBtn.setAttribute('aria-label', t('Undo'));
+  markBtn.disabled = false;
+  setMarkIcon('o-arrow-uturn-left');
+  // Full at once, then empty in a straight line until the end.
+  markTimer.style.transition = 'none';
+  markTimer.style.strokeDashoffset = '0';
+  markTimer.getBoundingClientRect();
+  markTimer.style.transition = `stroke-dashoffset ${UNDO_MS}ms linear`;
+  markTimer.style.strokeDashoffset = '100';
+  return c;
+}
+
+function stopCountdown(c = countdown) {
+  if (!c || c !== countdown) return;
+  countdown = null;
+  clearTimeout(c.timer);
+  markBtn.classList.remove('mark-countdown', 'mark-undoing');
+  markBtn.setAttribute('aria-label', t('Mark all as read'));
+  setMarkIcon('o-check-circle');
+  markTimer.style.transition = 'none';
+  markTimer.style.strokeDashoffset = '100';
+  syncMarkBtn();
 }
 
 // The answer of the undo, shown by the same toast that offered it.
@@ -735,7 +812,10 @@ async function undoMarkAll(posted, job, source, then) {
   } finally {
     if (marking === mine) marking = null;
     await ctx.reloadSources();
-    if (state.source === source || (then && state.source === then)) await reloadList();
+    // After the pull at the end the app went on to "Non letti": undoing
+    // goes back to the list that was marked.
+    if (then && then !== source && state.source === then) ctx.selectSource(source);
+    else if (state.source === source) await reloadList();
   }
 }
 

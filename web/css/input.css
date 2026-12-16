@@ -650,6 +650,10 @@ html.ios-app {
   .pte-pulling .pte-ring circle { opacity: 1; }
   .gbtn.pte-armed { background: var(--c-accent) !important; color: var(--c-accent-fg); }
   .gbtn.pte-armed .pte-ring circle { opacity: 0; }
+  /* the countdown of "mark all as read": the ring empties around the undo arrow */
+  .gbtn.mark-countdown { color: var(--c-accent); }
+  .gbtn.mark-countdown .mark-timer circle { opacity: 1; }
+  .gbtn.mark-undoing .mark-timer circle { opacity: 0; transition: opacity 200ms; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .spin { animation: spin 0.8s linear infinite; }
 

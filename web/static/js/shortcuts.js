@@ -6,7 +6,7 @@ import { t } from './i18n.js';
 import { state } from './state.js';
 import { closeTopSheet, h, openSheet, sheetOpen, toast } from './ui.js';
 import { readerActions } from './views/reader.js';
-import { markAllReadShortcut, openListSearch } from './views/list.js';
+import { markAllReadShortcut, openListSearch, undoMarkAllShortcut } from './views/list.js';
 
 export const SHORTCUTS = [
   ['J', t('Next article')],
@@ -51,6 +51,7 @@ export function installShortcuts(ctx) {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
     if (e.key === 'Escape') {
       if (closeTopSheet()) { e.preventDefault(); return; }
+      if (undoMarkAllShortcut()) { e.preventDefault(); return; }
       if (typing(e.target)) { e.target.blur(); return; }
       if (state.view === 'sources') return;
       e.preventDefault();
