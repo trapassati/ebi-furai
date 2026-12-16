@@ -11,7 +11,7 @@ import { edgeBack } from './gestures.js';
 import { mountSources, renderSources, syncSelected } from './views/sources.js';
 import { installShortcuts } from './shortcuts.js';
 import { mountList, resetList, renderListHeader, updateRow, rowsChanged, startSearch, listAtTop, listHasStale } from './views/list.js';
-import { mountReader, showArticle, showEmptyReader, articleStateChanged, pauseReaderVideo } from './views/reader.js';
+import { mountReader, showArticle, showEmptyReader, articleStateChanged, pauseReaderVideo, saveReaderPlace } from './views/reader.js';
 import { showLogin, hideLogin } from './views/login.js';
 import * as offline from './offline/index.js';
 import * as push from './push.js';
@@ -137,8 +137,12 @@ function setView(view, { animated = true } = {}) {
   if (animated && state.cols === 1) {
     if (forward) motion.pushPane(from, to); else motion.popPane(from, to);
   }
+  const readerWasShown = readerOnScreen();
   state.view = view;
-  if (!readerOnScreen()) pauseReaderVideo();
+  if (!readerOnScreen()) {
+    if (readerWasShown) saveReaderPlace(); // the pane is still shown until body.dataset.view changes
+    pauseReaderVideo();
+  }
   body.dataset.view = view;
   syncSelected();
   revealPane(to);

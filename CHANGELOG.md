@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.21.1
+
+- **Back where you left off**: on the iPhone the bar that shows how much of an article was read no longer vanishes a
+  few seconds after going back to the list. Leaving the article right after it moved (also right after it reopened
+  at the kept place) made the hidden reader measure nothing and forget the place.
+
 ## 1.21.0
 
 - **Mark all as read, undone from the same button**: the ✓ at the bottom of the list no longer asks first and no
