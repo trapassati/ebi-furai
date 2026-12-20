@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.22.0
+
+- **A lighter bar under the article**: Read now sits in a round button on the left and Share in one on the right,
+  like the bar of the list. Star, Full text, Remind me later, Aa and Listen share the capsule in the middle, which is
+  only as wide as its buttons, so on the iPad they are as close together as on the iPhone. "Open on the site" left
+  the bar: the article's title opens it, and now ends with a small arrow that says so (V on the keyboard still works).
+
 ## 1.21.1
 
 - **Back where you left off**: on the iPhone the bar that shows how much of an article was read no longer vanishes a
