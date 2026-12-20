@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.22.1
+
+- Updated libraries: golang.org/x/crypto 0.61.0, golang.org/x/net 0.64.0 (HTTP/2 and Punycode fixes) and
+  golang.org/x/text 0.45.0.
+
 ## 1.22.0
 
 - **A lighter bar under the article**: Read now sits in a round button on the left and Share in one on the right,
