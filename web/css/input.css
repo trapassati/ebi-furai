@@ -347,6 +347,10 @@ html.ios-app {
   .seg-btn:active { transform: scale(0.9); }
   .seg-btn:disabled { opacity: 0.3; }
   .seg-btn.on { background: var(--glass-tint); color: var(--c-accent); }
+  /* the reader's capsule is only as wide as its buttons, centered between
+     the two round ones, the same on the iPhone and on the iPad */
+  .dock .reader-tools { flex: 0 1 auto; min-width: 0; max-width: none; }
+  .dock-group.reader-tools .seg-btn { flex: 0 1 auto; width: calc(46px * var(--ui)); min-width: 0; }
   .dock-pad { height: calc(var(--safe-bottom) + calc(92px * var(--ui))); }
   .dock-nav { display: none; }
 
@@ -661,6 +665,7 @@ html.ios-app {
   .reader-wrap { max-width: 42rem; margin: 0 auto; padding: calc(8px * var(--ui)) calc(22px * var(--ui)) calc(40px * var(--ui)); }
   .reader-title { font-family: var(--reader-font); font-size: calc(var(--reader-size) * 1.55); line-height: 1.18; font-weight: 700; letter-spacing: -0.015em; }
   .reader-title a { color: inherit; text-decoration: none; }
+  .reader-title .title-link { display: inline-block; width: 0.55em; height: 0.55em; margin-left: 0.25em; vertical-align: 0.04em; color: var(--c-muted); opacity: 0.7; }
   .reader-source { display: inline-flex; align-items: center; gap: calc(8px * var(--ui)); font-size: 0.875rem; font-weight: 500; color: var(--c-muted); max-width: 100%; }
   /* YouTube player at the top of a video (the thumbnail when offline) */
   .yt-block { margin-bottom: calc(26px * var(--ui)); }
