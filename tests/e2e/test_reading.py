@@ -457,5 +457,31 @@ def voices_arrive_late(browser):
     check(not pg.errors, "no page errors")
 
 
+def reader_bar_groups(browser):
+    """Read and share are round buttons at the two ends; the capsule between
+    them is as wide as its buttons, the same on the iPhone and the iPad, and
+    the title opens the article on the site."""
+    widths = []
+    for device in (IPHONE, IPAD):
+        pg = login(context(browser, device))
+        open_collection(pg, 0)
+        pg.click("#pane-list .arow >> nth=0")
+        pg.wait_for_selector("#pane-reader .article-body")
+        pg.wait_for_timeout(500)
+        dock = pg.evaluate("""[...document.querySelectorAll('#pane-reader .dock > *')].filter(e => e.offsetParent).map(e => {
+          const r = e.getBoundingClientRect(); return { cls: e.className, label: e.getAttribute('aria-label'), x: r.x, w: r.width, n: e.children.length } })""")
+        check([d["cls"].split()[0] for d in dock] == ["gbtn", "dock-group", "gbtn"], f"round button, capsule, round button {[d['cls'] for d in dock]}")
+        check(dock[0]["label"].startswith("Segna come") and dock[2]["label"] == "Condividi", "read on the left, share on the right")
+        check(pg.locator("#pane-reader .dock button[aria-label='Apri nel sito']").count() == 0, "no open-on-the-site button in the bar")
+        check(pg.locator("#pane-reader .reader-title a[href] .title-link").count() == 1, "the title opens the site and shows it")
+        pane = pg.evaluate("(() => { const r = document.getElementById('pane-reader').getBoundingClientRect(); return [r.x, r.width] })()")
+        mid = dock[1]["x"] + dock[1]["w"] / 2
+        check(abs(mid - (pane[0] + pane[1] / 2)) < 12, f"the capsule is centered ({mid:.0f})")
+        widths.append(dock[1]["w"] / dock[1]["n"])
+        check(not pg.errors, "no page errors")
+        pg.context.close()
+    check(abs(widths[0] - widths[1]) < 3, f"the capsule's buttons as far apart on the iPad as on the iPhone {widths}")
+
+
 if __name__ == "__main__":
-    run(mark_all_and_undo, mark_all_undo_keyboard, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, reading_position, reading_position_kept_on_back, listen_settings, voices_arrive_late)
+    run(mark_all_and_undo, mark_all_undo_keyboard, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, reading_position, reading_position_kept_on_back, listen_settings, voices_arrive_late, reader_bar_groups)

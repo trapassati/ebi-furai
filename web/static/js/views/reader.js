@@ -46,7 +46,10 @@ export function mountReader(pane, context) {
   scroller = h('div', { class: 'pane-scroll' }, h('div', { class: 'safe-x' }, wrap));
 
   const seg = (name, label, fn, key) => h('button', { class: 'seg-btn', 'aria-label': label, dataset: key ? { key } : undefined, onclick: fn }, icon(name));
-  btnRead = seg('o-check-circle', t('Read / unread'), toggleRead, 'M');
+  // Read and share sit in round buttons at the two ends, the rest in the
+  // capsule between them, like the list's bar. "Open on the site" is the
+  // article's title.
+  btnRead = h('button', { class: 'gbtn glass', 'aria-label': t('Read / unread'), dataset: { key: 'M' }, onclick: toggleRead }, icon('o-check-circle'));
   btnStar = seg('o-star', t('Starred|one'), toggleStar, 'S');
   btnFull = seg('o-document-text', t('Full text'), toggleFull, 'F');
   // Navigation group, shown only when the controls sit on the side
@@ -56,13 +59,13 @@ export function mountReader(pane, context) {
   pageEl = h('div', { class: 'book-page', 'aria-live': 'polite' });
   toolbar = h('footer', { class: 'dock' },
     h('div', { class: 'dock-group glass dock-nav' }, navPrev, navNext, pageEl),
-    h('div', { class: 'dock-group wide glass' },
-      btnRead, btnStar, btnFull,
+    btnRead,
+    h('div', { class: 'dock-group wide glass reader-tools' },
+      btnStar, btnFull,
       seg('o-clock', t('Remind me later'), () => snoozeArticle(state.article)),
       h('button', { class: 'seg-btn font-semibold text-[1.1875rem]', 'aria-label': t('Appearance'), onclick: openAppearance, text: 'Aa' }),
-      canListen() ? seg('o-speaker-wave', t('Listen'), listen, 'L') : null,
-      seg('o-arrow-top-right-on-square', t('Open on the site'), openOriginal, 'V'),
-      seg('o-arrow-up-on-square', t('Share'), share)));
+      canListen() ? seg('o-speaker-wave', t('Listen'), listen, 'L') : null),
+    h('button', { class: 'gbtn glass', 'aria-label': t('Share'), onclick: share }, icon('o-arrow-up-on-square')));
   pane.append(bar, scroller);
   dockInBar(pane, toolbar, barSlot);
   motion.smoothScroll(scroller);
@@ -184,7 +187,7 @@ function render() {
     fullDate(a.published_orig || a.published_at),
     mins ? h('span', { class: 'reading-time ml-3' }, icon('o-clock'), t('{0} min read', mins)) : null);
   const title = h('h1', { class: 'reader-title mt-2' });
-  if (a.url) title.append(h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer', text: a.title }));
+  if (a.url) title.append(h('a', { href: a.url, target: '_blank', rel: 'noopener noreferrer', title: t('Open on the site') }, a.title, icon('o-arrow-top-right-on-square', 'title-link')));
   else title.textContent = a.title;
   wrap.append(
     h('div', { class: 'reader-source mb-4' }, feedIcon(a.feed_id, a.feed_has_icon && !a.saved, sourceLabel(a), 'big'), h('span', { class: 'truncate', text: sourceLabel(a) })),
