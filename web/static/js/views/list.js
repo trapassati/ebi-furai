@@ -110,9 +110,13 @@ export function mountList(pane, context) {
 
   observer = new IntersectionObserver((entries) => {
     if (entries.some((en) => en.isIntersecting)) loadMore();
-  }, { root: scroller, rootMargin: '800px 0px' });
+  }, { root: scroller, rootMargin: `${AHEAD}px 0px` });
   observer.observe(sentinel);
 }
+
+// How far before the end of the loaded rows the next ones are asked for, in
+// px: enough for a fast swipe not to hit an end that is not the real one.
+const AHEAD = 3000;
 
 // The smart collections are themselves filters: on them the dock switches
 // collection (Non letti / Preferiti / Tutti) instead of filtering inside.
@@ -342,7 +346,7 @@ async function loadMore() {
       // The sentinel may still be visible: keep loading.
       if (!l.done) requestAnimationFrame(() => {
         const rect = sentinel.getBoundingClientRect();
-        if (rect.top < window.innerHeight + 800) loadMore();
+        if (rect.top < window.innerHeight + AHEAD) loadMore();
       });
     }
   }
@@ -418,7 +422,9 @@ function rowEl(a) {
   const video = showThumbs ? videoOf(a.url) : null;
   const thumb = showThumbs && !video
     ? h('img', { class: 'thumb', src: a.thumbnail, alt: '', loading: 'lazy', decoding: 'async' }) : null;
-  if (thumb) thumb.addEventListener('error', () => thumb.remove(), { once: true });
+  // A picture that cannot be loaded leaves an empty square of its size: a row
+  // never changes height, or at the end of the list everything would jump.
+  if (thumb) thumb.addEventListener('error', () => thumb.replaceWith(h('div', { class: 'thumb' })), { once: true });
   const main = h('div', { class: 'arow-main px-4 pt-3.5 pb-4' },
     h('div', { class: 'a-head flex items-center gap-2 mb-2' },
       h('span', { class: 'unread-dot' }),

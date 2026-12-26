@@ -2,6 +2,16 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.23.1
+
+- **iPhone and iPad, no more jump at the end of a list**: a quick flick past the last article no longer makes the list
+  drop back abruptly, and no longer marks everything as read by accident. Pull up to mark all as read needs a pull that
+  is held for a moment; the list then comes back softly.
+- A picture that cannot be loaded leaves an empty square in the row instead of making it shorter, which moved the
+  articles on screen.
+- The next articles of a long list are loaded much earlier, so a fast swipe on a slow connection does not stop at an
+  end that is not the real one.
+
 ## 1.23.0
 
 - **A dot until you update**: when a new version is out, administrators see a dot on the Settings button and an Update

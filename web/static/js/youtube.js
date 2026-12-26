@@ -35,7 +35,8 @@ export function listThumb(a, video) {
     img,
     h('span', { class: 'vthumb-play', 'aria-hidden': 'true' }, icon('s-play')),
     video.short ? h('span', { class: 'vthumb-tag', text: 'Shorts' }) : null);
-  img.addEventListener('error', () => box.remove(), { once: true });
+  // Without the picture the box stays (same height), with its play sign.
+  img.addEventListener('error', () => img.remove(), { once: true });
   return box;
 }
 
