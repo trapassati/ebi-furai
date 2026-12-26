@@ -4,6 +4,9 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## 1.23.2
 
+- **The update notice now works with Docker**: the published images carried their version as "v1.23.1" instead of
+  "1.23.1", so the server never found anything newer. No dot, card or notification ever came. Update to this version
+  by hand once: `docker compose pull && docker compose up -d`.
 - **New versions show up sooner**: the dot on the Settings button could take an hour or more to appear after a
   release. The server now looks again after 5 minutes when an administrator opens the app, and the app also checks
   while it stays open.

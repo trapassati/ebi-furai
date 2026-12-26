@@ -63,6 +63,8 @@ func New(current, url string) *Checker {
 	if url == "" {
 		url = DefaultURL
 	}
+	// The Docker images up to 1.23.1 were built as "v1.23.1".
+	current = strings.TrimPrefix(current, "v")
 	return &Checker{
 		current: current,
 		url:     url,

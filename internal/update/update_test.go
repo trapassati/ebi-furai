@@ -44,6 +44,11 @@ func TestCheck(t *testing.T) {
 	if !st.Available || st.Latest != "1.2.0" || st.Notes != "- New thing\n- Fixed thing" || st.URL != "https://example.org/r" {
 		t.Fatalf("status %+v", st)
 	}
+	tagged := New("v1.1.0", srv.URL) // built with the name of the tag
+	tagged.Check(context.Background())
+	if st := tagged.Status(); !st.Available || st.Current != "1.1.0" {
+		t.Fatalf("status %+v", st)
+	}
 	dev := New("dev", srv.URL)
 	dev.Check(context.Background())
 	if dev.Status().Available {
