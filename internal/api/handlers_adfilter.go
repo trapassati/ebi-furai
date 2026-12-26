@@ -62,7 +62,8 @@ func (s *Server) handleAdFilterUpdate(w http.ResponseWriter, r *http.Request) {
 		if st.Error != "" {
 			msg = adStatus(r, st).Error
 		}
-		writeError(w, http.StatusBadGateway, "lists not downloaded: "+msg)
+		// Not 502: Cloudflare would replace the message with its own page.
+		writeError(w, http.StatusUnprocessableEntity, "lists not downloaded: "+msg)
 		return
 	}
 	writeJSON(w, http.StatusOK, adStatus(r, st))

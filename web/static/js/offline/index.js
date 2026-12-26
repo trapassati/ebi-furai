@@ -123,6 +123,13 @@ function todayStart() {
 
 function offlineError(msg) { return new ApiError(0, msg); }
 
+// unavailable is the error for a request that failed and has no local answer.
+// It says "offline" only if the server really cannot be reached: a single
+// request can also fail alone (timeout, error page from the tunnel).
+async function unavailable(msg) {
+  return offlineError(await reachable() ? t('The server did not answer: try again') : msg);
+}
+
 async function snapshot() {
   return enabled() ? db.get('meta', 'sources') : null;
 }
@@ -312,9 +319,9 @@ function fallback(method, path) {
     return localArticle(Number(m[1]), url.searchParams.get('mark_read') === '1');
   }
   if (method === 'POST' && (m = p.match(/^\/api\/articles\/(\d+)\/fulltext$/))) {
-    return db.get('articles', Number(m[1])).then((r) => {
+    return db.get('articles', Number(m[1])).then(async (r) => {
       if (r && r.has_full) return { full_content: r.full_content };
-      throw offlineError(t('You\'re offline: the full text was not downloaded'));
+      throw await unavailable(t('You\'re offline: the full text was not downloaded'));
     });
   }
   return null;
@@ -374,7 +381,7 @@ async function localList(params) {
 
 async function localArticle(id, markRead) {
   const rec = await db.get('articles', id);
-  if (!rec) throw offlineError(t('You\'re offline: this article was not saved'));
+  if (!rec) throw await unavailable(t('You\'re offline: this article was not saved'));
   if (markRead && !rec.read) {
     // opened: the server counts it for the feed statistics.
     await articleAction(id, { read: true, opened: true });
