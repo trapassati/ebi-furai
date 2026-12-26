@@ -418,7 +418,9 @@ function rowEl(a) {
   const video = showThumbs ? videoOf(a.url) : null;
   const thumb = showThumbs && !video
     ? h('img', { class: 'thumb', src: a.thumbnail, alt: '', loading: 'lazy', decoding: 'async' }) : null;
-  if (thumb) thumb.addEventListener('error', () => thumb.remove(), { once: true });
+  // A picture that cannot be loaded leaves an empty square of its size: a row
+  // never changes height, or at the end of the list everything would jump.
+  if (thumb) thumb.addEventListener('error', () => thumb.replaceWith(h('div', { class: 'thumb' })), { once: true });
   const main = h('div', { class: 'arow-main px-4 pt-3.5 pb-4' },
     h('div', { class: 'a-head flex items-center gap-2 mb-2' },
       h('span', { class: 'unread-dot' }),

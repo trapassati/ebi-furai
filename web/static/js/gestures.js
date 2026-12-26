@@ -86,6 +86,8 @@ export function pullToRefresh(scroller, onRefresh) {
 //   still down): iOS stretches the list beyond its end by itself, and the
 //   ring follows that stretch, read from scrollTop. A list that only glides
 //   to its end after the finger has left never fires.
+// Only a pull that is held for a moment counts: a quick flick at the end
+// (the finger still scrolling out of habit) just lifts the list a little.
 // On a list shorter than the screen top and bottom coincide: pulling down
 // is still pull-to-refresh, pulling up is this.
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -101,6 +103,7 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
   button.appendChild(svg);
 
   const THRESHOLD = 64; // how far the list has to go past its end, in px
+  const HOLD = 300;     // how long the pull has to last, in ms (a flick is shorter)
   const content = () => scroller.firstElementChild;
   const maxScroll = () => scroller.scrollHeight - scroller.clientHeight;
   const atEnd = () => scroller.scrollTop >= maxScroll() - 4;
@@ -109,6 +112,9 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
   let mode = ''; // '' | 'own' (we move the list) | 'native' (iOS stretches it)
   let startX = 0, startY = 0;
   let over = 0;  // how far past the end, in px
+  let base = 0;  // where the list was when the finger caught it still coming back
+  let since = 0; // when this pull began
+  let holdTimer = 0;
   let armed = false;
 
   const showRing = (d, animate) => {
@@ -117,7 +123,12 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
     button.style.transition = animate ? '' : 'background-color 150ms, color 150ms';
     ring.style.transition = animate ? 'stroke-dashoffset 220ms, opacity 220ms' : 'none';
     ring.style.strokeDashoffset = String(100 - p * 100);
-    const on = d >= THRESHOLD;
+    const held = performance.now() - since;
+    const on = d >= THRESHOLD && held >= HOLD;
+    // Far enough but too early: look again when the time has passed, since a
+    // finger that stands still sends no more moves.
+    clearTimeout(holdTimer);
+    if (d >= THRESHOLD && !on) holdTimer = setTimeout(() => showRing(over, false), HOLD - held + 5);
     if (on !== armed) {
       armed = on;
       button.classList.toggle('pte-armed', on);
@@ -128,8 +139,13 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
   const moveList = (d, animate) => {
     const el = content();
     if (!el) return;
-    el.style.transition = animate ? 'transform 380ms cubic-bezier(0.22, 1.2, 0.36, 1)' : 'none';
+    el.style.transition = animate ? 'transform 450ms cubic-bezier(0.4, 0, 0.2, 1)' : 'none';
     el.style.transform = d ? `translateY(${-d}px)` : '';
+  };
+  // Where the list is on screen now, also halfway through its way back.
+  const lifted = () => {
+    const el = content();
+    return el ? Math.max(0, -new DOMMatrixReadOnly(getComputedStyle(el).transform).m42) : 0;
   };
   const reset = (animate) => {
     over = 0;
@@ -161,6 +177,8 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
         return;
       }
       mode = 'own';
+      since = performance.now();
+      base = lifted();
     }
     if (mode !== 'own') return;
     e.preventDefault();
@@ -168,7 +186,7 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
     // Resistance, like the iOS stretch: the further, the harder.
     const d = Math.max(0, dy);
     over = d * 0.55 / (1 + d / 600);
-    moveList(over, false);
+    moveList(Math.max(0, base + (dy > 0 ? over : dy)), false);
     showRing(over, false);
   }, { passive: false });
 
@@ -178,6 +196,7 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
     if (!touching || mode === 'own') return;
     const past = scroller.scrollTop - maxScroll();
     if (past > 0 && (mode === 'native' || canStart())) {
+      if (mode !== 'native' || !over) since = performance.now();
       mode = 'native';
       over = past;
       showRing(over, false);
@@ -188,7 +207,7 @@ export function pullAtEnd(scroller, { canStart, onTrigger, button }) {
   }, { passive: true });
 
   const end = () => {
-    const fire = touching && over >= THRESHOLD && (mode === 'own' || mode === 'native');
+    const fire = touching && armed && (mode === 'own' || mode === 'native');
     touching = false;
     if (mode === 'own' || mode === 'native') reset(true);
     mode = '';
