@@ -23,7 +23,7 @@ const (
 	firstCheck = 30 * time.Second
 	every      = 12 * time.Hour
 	retry      = time.Hour
-	fresh      = time.Hour       // Refresh does not ask again before
+	fresh      = 5 * time.Minute // Refresh does not ask again before (GitHub allows 60 an hour)
 	patience   = 5 * time.Second // how long Refresh may take
 )
 
@@ -40,7 +40,7 @@ type Status struct {
 }
 
 // Checker asks GitHub for the latest release every 12 hours, and when an
-// administrator opens the app (at most once an hour).
+// administrator opens the app (at most every 5 minutes).
 type Checker struct {
 	current string
 	url     string
@@ -89,7 +89,7 @@ func (c *Checker) Run(ctx context.Context) {
 	}
 }
 
-// Refresh checks again unless GitHub was asked less than an hour ago, and
+// Refresh checks again unless GitHub was asked less than 5 minutes ago, and
 // returns the result. A slow or failed check leaves the last one.
 func (c *Checker) Refresh(ctx context.Context) Status {
 	c.refresh.Lock()

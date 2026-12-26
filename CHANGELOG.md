@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.23.2
+
+- **New versions show up sooner**: the dot on the Settings button could take an hour or more to appear after a
+  release. The server now looks again after 5 minutes when an administrator opens the app, and the app also checks
+  while it stays open.
+
 ## 1.23.1
 
 - **iPhone and iPad, no more jump at the end of a list**: a quick flick past the last article no longer makes the list

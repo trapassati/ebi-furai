@@ -51,7 +51,7 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// Opening the app asks GitHub at most once an hour, also when it fails.
+// Opening the app asks GitHub at most every 5 minutes, also when it fails.
 func TestRefresh(t *testing.T) {
 	asked, code := 0, http.StatusOK
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -72,7 +72,7 @@ func TestRefresh(t *testing.T) {
 		t.Fatalf("asked %d times", asked)
 	}
 	code = http.StatusForbidden
-	c.asked = time.Now().Add(-2 * time.Hour)
+	c.asked = time.Now().Add(-6 * time.Minute)
 	for range 2 {
 		if st := c.Refresh(context.Background()); !st.Available {
 			t.Fatal("a failed check forgot the new release")

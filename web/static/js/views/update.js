@@ -1,5 +1,5 @@
 // New version of Ebi Furai: the server asks GitHub every 12 hours, and when
-// the app opens (at most once an hour). When a newer release is out,
+// the app is open (at most every 5 minutes). When a newer release is out,
 // administrators see a dot on the Settings button and a page in Settings,
 // with the release notes and the command to update, until the server is
 // updated. A card tells about each release once on every device.
@@ -10,7 +10,8 @@ import { state } from '../state.js';
 import { t } from '../i18n.js';
 import * as motion from '../motion.js';
 
-const RECHECK = 10 * 60 * 1000;
+const RECHECK = 60 * 1000;
+const WHILE_OPEN = 5 * 60 * 1000;
 const KEY = 'updateSnoozed';
 
 let lastCheck = 0;
@@ -38,8 +39,9 @@ function setUpdate(u) {
 }
 
 // checkForUpdate runs when the app opens and when it comes back to the
-// foreground: at most every 10 minutes, or every time while an update waits,
-// so that the dot goes away as soon as the server is updated.
+// foreground (at most once a minute, or every time while an update waits, so
+// that the dot goes away as soon as the server is updated), and every 5
+// minutes while it stays on screen.
 export async function checkForUpdate({ force = false } = {}) {
   if (!state.me || !state.me.user.is_admin) return;
   if (!force && !state.update && Date.now() - lastCheck < RECHECK) return;
@@ -49,6 +51,8 @@ export async function checkForUpdate({ force = false } = {}) {
   setUpdate(r.available ? r.update : null);
   if (state.update && !told(state.update.latest)) showCard(state.update);
 }
+
+setInterval(() => { if (document.visibilityState === 'visible') checkForUpdate(); }, WHILE_OPEN);
 
 function hideCard(el) {
   if (card === el) card = null;
