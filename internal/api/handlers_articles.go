@@ -344,7 +344,9 @@ func (s *Server) handleFullText(w http.ResponseWriter, r *http.Request) {
 			if errors.Is(err, netsafe.ErrBlocked) {
 				msg = "address not allowed"
 			}
-			writeError(w, http.StatusBadGateway, "full text not available: "+msg)
+			// Not 502: Cloudflare replaces the body of a 502 with its own page,
+			// so the reason is lost and the app believes the server is down.
+			writeError(w, http.StatusUnprocessableEntity, "full text not available: "+msg)
 			return
 		}
 		text := content.PlainText(html)

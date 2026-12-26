@@ -2,6 +2,14 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.22.2
+
+- **Full text, no more false "You're offline"**: when a site's full text could not be extracted, behind Cloudflare the
+  app said that you were offline. Now it says what went wrong, and "offline" only when the server really cannot be
+  reached. The same for the ad filter lists.
+- Full text of short news: when the footer of the page was taken for the article, the text is now found through the
+  one that the site declares in its structured data.
+
 ## 1.22.1
 
 - Updated libraries: golang.org/x/crypto 0.61.0, golang.org/x/net 0.64.0 (HTTP/2 and Punycode fixes) and
