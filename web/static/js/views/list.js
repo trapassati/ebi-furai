@@ -110,9 +110,13 @@ export function mountList(pane, context) {
 
   observer = new IntersectionObserver((entries) => {
     if (entries.some((en) => en.isIntersecting)) loadMore();
-  }, { root: scroller, rootMargin: '800px 0px' });
+  }, { root: scroller, rootMargin: `${AHEAD}px 0px` });
   observer.observe(sentinel);
 }
+
+// How far before the end of the loaded rows the next ones are asked for, in
+// px: enough for a fast swipe not to hit an end that is not the real one.
+const AHEAD = 3000;
 
 // The smart collections are themselves filters: on them the dock switches
 // collection (Non letti / Preferiti / Tutti) instead of filtering inside.
@@ -342,7 +346,7 @@ async function loadMore() {
       // The sentinel may still be visible: keep loading.
       if (!l.done) requestAnimationFrame(() => {
         const rect = sentinel.getBoundingClientRect();
-        if (rect.top < window.innerHeight + 800) loadMore();
+        if (rect.top < window.innerHeight + AHEAD) loadMore();
       });
     }
   }

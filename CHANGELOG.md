@@ -9,6 +9,8 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   is held for a moment; the list then comes back softly.
 - A picture that cannot be loaded leaves an empty square in the row instead of making it shorter, which moved the
   articles on screen.
+- The next articles of a long list are loaded much earlier, so a fast swipe on a slow connection does not stop at an
+  end that is not the real one.
 
 ## 1.23.0
 
