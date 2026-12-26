@@ -322,6 +322,12 @@ html.ios-app {
   .gbtn svg { width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); }
   .gbtn:active { transform: scale(0.9); }
   .gbtn:disabled { opacity: 0.35; }
+  /* a new version waits: a dot on the Settings button */
+  .gbtn.has-update { position: relative; }
+  .gbtn.has-update::after {
+    content: ""; position: absolute; top: calc(-1px * var(--ui)); right: calc(-1px * var(--ui)); width: calc(12px * var(--ui)); height: calc(12px * var(--ui));
+    box-sizing: content-box; border: calc(2px * var(--ui)) solid var(--c-bg); border-radius: 9999px; background: var(--c-danger); pointer-events: none;
+  }
   /* two buttons sharing one capsule */
   .gpair { display: inline-flex; border-radius: 9999px; height: calc(44px * var(--ui)); }
   .gpair .icon-btn { min-width: calc(44px * var(--ui)); height: calc(44px * var(--ui)); border-radius: 9999px; }

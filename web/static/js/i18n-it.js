@@ -631,7 +631,6 @@ export const IT = {
   "Up to date, {0} copies there. Last check {1}.": "Aggiornato, {0} copie sul server. Ultimo controllo {1}.",
   "Update": "Aggiornamento",
   "Update available": "Aggiornamento disponibile",
-  "Update available: {0}": "Aggiornamento disponibile: {0}",
   "Update the lists now": "Aggiorna le liste ora",
   "updated {0}": "aggiornati {0}",
   "Updates": "Aggiornamenti",

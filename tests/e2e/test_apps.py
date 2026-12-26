@@ -122,11 +122,19 @@ def update_notice(browser):
     check(pg.locator(".command-box code").inner_text() == "docker compose pull && docker compose up -d", "the command for Docker")
     pg.click(".sheet button:has-text('Fine')")
     pg.wait_for_timeout(500)
-    pg.click("button[aria-label=Impostazioni]")
+    dot = "#pane-sources .gbtn.has-update"
+    check(pg.get_attribute(dot, "aria-label") == "Impostazioni, Aggiornamento disponibile", "a dot stays on the Settings button")
+    pg.click(dot)
     pg.wait_for_timeout(700)
-    settings_page(pg, "about")
-    check(pg.locator("text=Aggiornamento disponibile: 9.0.0").count() == 1, "and in Settings")
-    pg.keyboard.press("Escape")
+    check("9.0.0" in pg.inner_text(".settings-list [data-page=update]"), "Settings lists the update on top")
+    settings_page(pg, "update")
+    check(pg.locator(".settings-sheet .release-notes li").count() == 2 and pg.locator(".settings-sheet .command-box").count() == 1,
+          "its page has the notes and the command")
+    pg.reload()
+    pg.wait_for_selector(dot)
+    pg.wait_for_timeout(1000)
+    check(pg.locator(".update-card").count() == 0, "the card tells about a release once")
+    pg.evaluate("localStorage.removeItem('updateSnoozed')")
     pg.reload()
     pg.wait_for_selector(".update-card")
     pg.click(".update-card-close")
@@ -135,6 +143,7 @@ def update_notice(browser):
     pg.wait_for_selector(".deck-card")
     pg.wait_for_timeout(1500)
     check(pg.locator(".update-card").count() == 0, "\"Later\" hides it on this device")
+    check(pg.locator(dot).count() == 1, "but not the dot")
     check(not pg.errors, "no page errors")
 
     # The notification of a new version opens the app on the update window.
@@ -144,6 +153,23 @@ def update_notice(browser):
     pg.wait_for_selector(".release-notes li")
     check(pg.locator(".command-box").count() == 1 and pg.evaluate("location.hash") != "#/update",
           "the link of the notification opens the update window")
+    check(not pg.errors, "no page errors")
+
+    # Once the server is updated, the dot goes when the app is shown again.
+    ctx.unroute("**/api/admin/update")
+    pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    pg.wait_for_selector(dot, state="detached")
+    check(not pg.errors, "no page errors")
+
+    # A wide window: a page in the list on the left.
+    ctx = context(browser, IPAD)
+    ctx.route("**/api/admin/update", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(UPDATE)))
+    pg = login(ctx)
+    pg.click(dot)
+    pg.wait_for_timeout(700)
+    check(pg.inner_text(".settings-nav-item[data-page=update] .settings-nav-badge") == "1", "the badge in the wide Settings")
+    settings_page(pg, "update")
+    check(pg.locator(".settings-page .release-notes li").count() == 2, "and the page on the right")
     check(not pg.errors, "no page errors")
 
     # Without an administrator's session the status is not given.

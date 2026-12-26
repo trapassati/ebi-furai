@@ -2,6 +2,15 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.23.0
+
+- **A dot until you update**: when a new version is out, administrators see a dot on the Settings button and an Update
+  row at the top of Settings, with what changed and the command to update. Both stay until the server runs the new
+  version. The card at the bottom now tells about each version once instead of coming back every three days.
+- The server also looks for a new version when an administrator opens the app, at most once an hour, instead of only
+  every 12 hours (`UPDATE_CHECK=false` still turns it all off).
+- On the iPhone the back button of Settings no longer cuts its label by a hair ("‹ Setti…").
+
 ## 1.22.2
 
 - **Full text, no more false "You're offline"**: when a site's full text could not be extracted, behind Cloudflare the

@@ -1,7 +1,8 @@
-// New version of Ebi Furai: the server asks GitHub every 12 hours; when a
-// newer release is out, administrators see a card when they open the app,
-// with the release notes and the command to update. "Later" hides it on
-// this device for three days (a newer release shows it again at once).
+// New version of Ebi Furai: the server asks GitHub every 12 hours, and when
+// the app opens (at most once an hour). When a newer release is out,
+// administrators see a dot on the Settings button and a page in Settings,
+// with the release notes and the command to update, until the server is
+// updated. A card tells about each release once on every device.
 
 import { fullDate, h, icon, openSheet, tile, toast } from '../ui.js';
 import { get } from '../api.js';
@@ -9,8 +10,7 @@ import { state } from '../state.js';
 import { t } from '../i18n.js';
 import * as motion from '../motion.js';
 
-const SNOOZE = 3 * 24 * 3600 * 1000;
-const RECHECK = 6 * 3600 * 1000;
+const RECHECK = 10 * 60 * 1000;
 const KEY = 'updateSnoozed';
 
 let lastCheck = 0;
@@ -21,27 +21,33 @@ const COMMANDS = {
   service: 'curl -fsSL https://raw.githubusercontent.com/trapassati/ebi-furai/main/scripts/install.sh | sudo sh',
 };
 
-function snoozed(version) {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-    return s.version === version && Date.now() - s.at < SNOOZE;
-  } catch (e) { return false; }
+// told: the card of this release was already closed or opened here.
+function told(version) {
+  try { return JSON.parse(localStorage.getItem(KEY) || '{}').version === version; } catch (e) { return false; }
 }
 
-function snooze(version) {
-  try { localStorage.setItem(KEY, JSON.stringify({ version, at: Date.now() })); } catch (e) { /* private mode */ }
+function setTold(version) {
+  try { localStorage.setItem(KEY, JSON.stringify({ version })); } catch (e) { /* private mode */ }
+}
+
+// The dot on the Settings button follows this event.
+function setUpdate(u) {
+  state.update = u;
+  if (!u && card) hideCard(card);
+  document.dispatchEvent(new CustomEvent('updatestatus'));
 }
 
 // checkForUpdate runs when the app opens and when it comes back to the
-// foreground (at most every 6 hours).
+// foreground: at most every 10 minutes, or every time while an update waits,
+// so that the dot goes away as soon as the server is updated.
 export async function checkForUpdate({ force = false } = {}) {
   if (!state.me || !state.me.user.is_admin) return;
-  if (!force && Date.now() - lastCheck < RECHECK) return;
+  if (!force && !state.update && Date.now() - lastCheck < RECHECK) return;
   lastCheck = Date.now();
   let r;
   try { r = await get('/api/admin/update'); } catch (e) { return; }
-  state.update = r.available ? r.update : null;
-  if (state.update && !snoozed(state.update.latest)) showCard(state.update);
+  setUpdate(r.available ? r.update : null);
+  if (state.update && !told(state.update.latest)) showCard(state.update);
 }
 
 function hideCard(el) {
@@ -56,10 +62,10 @@ function showCard(u) {
     h('div', { class: 'flex-1 min-w-0' },
       h('div', { class: 'font-semibold truncate', text: t('Ebi Furai {0}', u.latest) }),
       h('div', { class: 'text-[0.8125rem] text-muted truncate', text: t('New version available') })),
-    h('button', { class: 'update-card-btn', type: 'button', text: t('What\'s new'), onclick: () => { hideCard(el); openUpdate(u); } }),
+    h('button', { class: 'update-card-btn', type: 'button', text: t('What\'s new'), onclick: () => { setTold(u.latest); hideCard(el); openUpdate(u); } }),
     h('button', {
       class: 'icon-btn update-card-close', type: 'button', 'aria-label': t('Later'), title: t('Later'),
-      onclick: () => { snooze(u.latest); hideCard(el); },
+      onclick: () => { setTold(u.latest); hideCard(el); },
     }, icon('o-x-mark', 'w-5 h-5')));
   card = el;
   document.getElementById('toasts').prepend(el);
@@ -127,13 +133,14 @@ function commandBox(label, cmd) {
     h('div', { class: 'command-box' }, h('code', { text: cmd }), copyBtn));
 }
 
-export function openUpdate(u) {
-  const ref = {};
+// updateDetails: what is new and how to update, for the window and for the
+// page in Settings.
+export function updateDetails(u) {
   const how = [];
   if (u.install === 'docker' || !u.install) how.push(commandBox(u.install ? '' : t('With Docker, in the folder of compose.yaml:'), COMMANDS.docker));
   if (u.install === 'service' || !u.install) how.push(commandBox(u.install ? '' : t('As a Linux service:'), COMMANDS.service));
   const published = u.published_at ? fullDate(Date.parse(u.published_at) / 1000) : '';
-  const body = h('div', { class: 'px-4 pb-10 flex flex-col gap-4' },
+  return h('div', { class: 'flex flex-col gap-4' },
     h('div', { class: 'text-center pt-2' },
       tile('o-sparkles', 'aurora'),
       h('div', { class: 'text-[1.25rem] font-semibold pt-3', text: t('Ebi Furai {0}', u.latest) }),
@@ -147,6 +154,11 @@ export function openUpdate(u) {
     h('p', { class: 'text-[0.875rem] text-muted px-1', text: t('The app restarts in a few seconds, and devices get the new version the next time they open it.') }),
     u.url ? h('a', { class: 'btn btn-plain w-full', href: u.url, target: '_blank', rel: 'noopener noreferrer' },
       icon('o-arrow-top-right-on-square', 'w-5 h-5'), t('Release on GitHub')) : null);
+}
+
+export function openUpdate(u) {
+  const ref = {};
+  const body = h('div', { class: 'px-4 pb-10' }, updateDetails(u));
   const header = h('div', { class: 'flex items-center px-2 h-14 sticky top-0 bg-bg z-10' },
     h('div', { class: 'w-20' }),
     h('div', { class: 'flex-1 text-center sheet-title', text: t('Update') }),
@@ -161,10 +173,12 @@ export async function openFromNotification() {
   let r;
   try { r = await get('/api/admin/update'); } catch (e) { return; }
   if (r.available && r.update) {
-    state.update = r.update;
+    setUpdate(r.update);
+    setTold(r.update.latest);
     if (card) hideCard(card);
     openUpdate(r.update);
   } else {
+    setUpdate(null);
     toast(t('Ebi Furai is up to date'));
   }
 }
