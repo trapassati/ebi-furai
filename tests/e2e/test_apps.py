@@ -161,6 +161,18 @@ def update_notice(browser):
     pg.wait_for_selector(dot, state="detached")
     check(not pg.errors, "no page errors")
 
+    # A release that comes out while the app stays open.
+    ctx = context(browser)
+    ctx.clock.install()
+    waiting = {"enabled": True, "available": False, "update": {"current": "1.1.0"}}
+    ctx.route("**/api/admin/update", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(waiting)))
+    pg = login(ctx)
+    check(pg.locator(dot).count() == 0, "no dot when the server is up to date")
+    waiting.update(UPDATE)
+    pg.clock.fast_forward(5 * 60 * 1000 + 1000)
+    pg.wait_for_selector(dot)
+    check(not pg.errors, "the dot comes without closing the app")
+
     # A wide window: a page in the list on the left.
     ctx = context(browser, IPAD)
     ctx.route("**/api/admin/update", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(UPDATE)))

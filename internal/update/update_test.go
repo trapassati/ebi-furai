@@ -44,6 +44,11 @@ func TestCheck(t *testing.T) {
 	if !st.Available || st.Latest != "1.2.0" || st.Notes != "- New thing\n- Fixed thing" || st.URL != "https://example.org/r" {
 		t.Fatalf("status %+v", st)
 	}
+	tagged := New("v1.1.0", srv.URL) // built with the name of the tag
+	tagged.Check(context.Background())
+	if st := tagged.Status(); !st.Available || st.Current != "1.1.0" {
+		t.Fatalf("status %+v", st)
+	}
 	dev := New("dev", srv.URL)
 	dev.Check(context.Background())
 	if dev.Status().Available {
@@ -51,7 +56,7 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// Opening the app asks GitHub at most once an hour, also when it fails.
+// Opening the app asks GitHub at most every 5 minutes, also when it fails.
 func TestRefresh(t *testing.T) {
 	asked, code := 0, http.StatusOK
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -72,7 +77,7 @@ func TestRefresh(t *testing.T) {
 		t.Fatalf("asked %d times", asked)
 	}
 	code = http.StatusForbidden
-	c.asked = time.Now().Add(-2 * time.Hour)
+	c.asked = time.Now().Add(-6 * time.Minute)
 	for range 2 {
 		if st := c.Refresh(context.Background()); !st.Available {
 			t.Fatal("a failed check forgot the new release")

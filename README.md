@@ -225,7 +225,7 @@ Every setting is optional. With Docker they go in `.env`; with the service in
 | `BACKUPS` | `true` | daily backups |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | `7`, `4` | how many are kept |
 | `BACKUP_DIR` | `DATA_DIR/backups` | where they go |
-| `UPDATE_CHECK` | `true` | look for a new release on GitHub twice a day, and when an administrator opens the app (at most once an hour), and tell the administrators |
+| `UPDATE_CHECK` | `true` | look for a new release on GitHub twice a day, and while an administrator uses the app (at most every 5 minutes), and tell the administrators |
 | `SOURCE_URL` | this repository | where the source code is offered (see [License](#license)) |
 | `PUBLIC_URL` | learned | the address the server is reached at from the internet, for [instant updates](#instant-updates); `off` turns them off |
 
