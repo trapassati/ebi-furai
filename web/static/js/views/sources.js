@@ -45,7 +45,7 @@ export function mountSources(pane, context) {
       smallTitle,
       refreshButton(),
       h('button', { class: 'gbtn glass', 'aria-label': t('Add'), onclick: addMenu }, icon('o-plus')),
-      h('button', { class: 'gbtn glass', 'aria-label': t('Settings'), onclick: () => openSettings(ctx) }, icon('o-cog-6-tooth'))));
+      settingsButton()));
   content = h('div', { class: 'pb-12' });
   content.addEventListener('keydown', (e) => {
     const row = e.target.closest('.feed-row');
@@ -63,6 +63,18 @@ export function mountSources(pane, context) {
     if (!pill) return 0;
     return pill.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top + scroller.scrollTop + 24;
   });
+}
+
+// The Settings button has a dot while a new version waits to be installed.
+function settingsButton() {
+  const btn = h('button', { class: 'gbtn glass', onclick: () => openSettings(ctx) }, icon('o-cog-6-tooth'));
+  const paint = () => {
+    btn.classList.toggle('has-update', Boolean(state.update));
+    btn.setAttribute('aria-label', state.update ? `${t('Settings')}, ${t('Update available')}` : t('Settings'));
+  };
+  paint();
+  document.addEventListener('updatestatus', paint);
+  return btn;
 }
 
 // On the desktop there is no pull to refresh: a button in the home's bar

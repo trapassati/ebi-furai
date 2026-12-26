@@ -23,6 +23,8 @@ const (
 	firstCheck = 30 * time.Second
 	every      = 12 * time.Hour
 	retry      = time.Hour
+	fresh      = time.Hour       // Refresh does not ask again before
+	patience   = 5 * time.Second // how long Refresh may take
 )
 
 // Status is what the app shows.
@@ -37,7 +39,8 @@ type Status struct {
 	Install     string    `json:"install"` // "docker", "service" or "" (unknown)
 }
 
-// Checker asks GitHub for the latest release every 12 hours.
+// Checker asks GitHub for the latest release every 12 hours, and when an
+// administrator opens the app (at most once an hour).
 type Checker struct {
 	current string
 	url     string
@@ -45,6 +48,9 @@ type Checker struct {
 
 	mu     sync.Mutex
 	status Status
+	asked  time.Time // the last question to GitHub, answered or not
+
+	refresh sync.Mutex // one Refresh at a time
 
 	// OnAvailable is called after a check that finds a newer release (set
 	// before Run): the server notifies the administrators.
@@ -83,6 +89,25 @@ func (c *Checker) Run(ctx context.Context) {
 	}
 }
 
+// Refresh checks again unless GitHub was asked less than an hour ago, and
+// returns the result. A slow or failed check leaves the last one.
+func (c *Checker) Refresh(ctx context.Context) Status {
+	c.refresh.Lock()
+	defer c.refresh.Unlock()
+	c.mu.Lock()
+	stale := time.Since(c.asked) >= fresh
+	c.mu.Unlock()
+	if stale {
+		// Closing the app must not waste the check.
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), patience)
+		defer cancel()
+		if err := c.Check(cctx); err != nil {
+			slog.Warn("update check failed", "err", err)
+		}
+	}
+	return c.Status()
+}
+
 // Status returns the last result.
 func (c *Checker) Status() Status {
 	c.mu.Lock()
@@ -101,6 +126,9 @@ type release struct {
 
 // Check asks for the latest release now.
 func (c *Checker) Check(ctx context.Context) error {
+	c.mu.Lock()
+	c.asked = time.Now()
+	c.mu.Unlock()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.url, nil)
 	if err != nil {
 		return err

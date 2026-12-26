@@ -15,7 +15,7 @@ import { canInstall, showInstallHint } from '../install.js';
 import { openAbout } from './about.js';
 import { openApps } from './apps.js';
 import { openSaveHelp } from './saved.js';
-import { openUpdate } from './update.js';
+import { updateDetails } from './update.js';
 import { failingCount, openFeedHealth } from './health.js';
 import { openFilters } from './filters.js';
 import { openSessions } from './security.js';
@@ -84,6 +84,9 @@ export function openSettings(ctx) {
         rowButton('o-device-phone-mobile', 'indigo', t('Connected devices'), openSessions)),
       h('div', { class: 'group mt-6' },
         rowButton('o-arrow-right-start-on-rectangle', 'rose', t('Sign out'), logout, 'text-danger'))] },
+    // Stays until the server runs the new version.
+    state.update ? { id: 'update', group: 'update', label: t('Update'), icon: 'o-sparkles', tone: 'aurora', detail: state.update.latest, badge: '1',
+      body: () => [updateDetails(state.update)] } : null,
     { id: 'appearance', group: 'device', label: t('Appearance'), icon: 'o-swatch', tone: 'aurora', body: () => [
       appearanceControls(),
       subLabel(t('Sounds')),
@@ -111,10 +114,9 @@ export function openSettings(ctx) {
         rowButton('o-bookmark', 'rose', t('Save for later'), openSaveHelp),
         canInstall() ? rowButton('o-plus', 'indigo', t('Add to Home Screen'), () => { sheet.close(); setTimeout(showInstallHint, 350); }) : null)] },
     admin ? { id: 'admin', group: 'admin', label: t('Administration'), icon: 'o-shield-check', tone: 'mint', children: adminPages, body: () => [childRows(adminPages)] } : null,
-    { id: 'about', group: 'about', label: t('About'), icon: 'o-information-circle', tone: 'plain', detail: state.update ? '1' : '', body: () => [
+    { id: 'about', group: 'about', label: t('About'), icon: 'o-information-circle', tone: 'plain', body: () => [
       h('div', { class: 'group' },
         desktopKeys ? rowButton('o-command-line', 'plain', t('Keyboard shortcuts'), showShortcuts) : null,
-        state.update ? rowButton('o-sparkles', 'aurora', t('Update available: {0}', state.update.latest), () => openUpdate(state.update)) : null,
         rowButton('o-information-circle', 'plain', t('About Ebi Furai'), openAbout))] },
   ].filter(Boolean);
   for (const p of pages) for (const c of p.children || []) c.parent = p;
@@ -192,7 +194,7 @@ export function openSettings(ctx) {
       }
       const item = h('button', { type: 'button', class: 'settings-nav-item', dataset: { page: p.id }, onclick: () => show(p.id) },
         tile(p.icon, p.tone, isDesk() ? 'xs' : 'sm'), h('span', { class: 'flex-1 truncate', text: p.id === 'account' ? me.user.username : p.label }),
-        p.detail ? h('span', { class: 'settings-nav-badge', text: p.detail }) : null);
+        p.badge || p.detail ? h('span', { class: 'settings-nav-badge', text: p.badge || p.detail }) : null);
       if (p.id === 'account') item.title = 'Account';
       items.push(item);
       nav.append(item);
@@ -254,7 +256,10 @@ export function openSettings(ctx) {
     // as iOS does: "‹ Impostazi…" reads worse than the chevron alone.
     const fitBack = () => {
       backLabel.hidden = false;
-      backLabel.hidden = backLabel.scrollWidth > backLabel.clientWidth + 1;
+      // Measured to the fraction: a third of a pixel too much cuts it already.
+      const text = document.createRange();
+      text.selectNodeContents(backLabel);
+      backLabel.hidden = text.getBoundingClientRect().width > backLabel.getBoundingClientRect().width + 0.05;
     };
     const fade = (el, text) => {
       const set = () => { el.textContent = text; if (el === backLabel) { back.setAttribute('aria-label', text); fitBack(); } };

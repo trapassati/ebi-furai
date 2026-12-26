@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestNewer(t *testing.T) {
@@ -47,5 +48,37 @@ func TestCheck(t *testing.T) {
 	dev.Check(context.Background())
 	if dev.Status().Available {
 		t.Fatal("a build from source is told about updates")
+	}
+}
+
+// Opening the app asks GitHub at most once an hour, also when it fails.
+func TestRefresh(t *testing.T) {
+	asked, code := 0, http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked++
+		w.WriteHeader(code)
+		w.Write([]byte(`{"tag_name":"v1.2.0"}`))
+	}))
+	defer srv.Close()
+	c := New("1.1.0", srv.URL)
+	closed, cancel := context.WithCancel(context.Background())
+	cancel() // the app was closed meanwhile: the check goes on
+	for range 3 {
+		if st := c.Refresh(closed); !st.Available || st.Latest != "1.2.0" {
+			t.Fatalf("status %+v", st)
+		}
+	}
+	if asked != 1 {
+		t.Fatalf("asked %d times", asked)
+	}
+	code = http.StatusForbidden
+	c.asked = time.Now().Add(-2 * time.Hour)
+	for range 2 {
+		if st := c.Refresh(context.Background()); !st.Available {
+			t.Fatal("a failed check forgot the new release")
+		}
+	}
+	if asked != 2 {
+		t.Fatalf("asked %d times after a failure", asked)
 	}
 }

@@ -225,7 +225,7 @@ Every setting is optional. With Docker they go in `.env`; with the service in
 | `BACKUPS` | `true` | daily backups |
 | `BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY` | `7`, `4` | how many are kept |
 | `BACKUP_DIR` | `DATA_DIR/backups` | where they go |
-| `UPDATE_CHECK` | `true` | look for a new release on GitHub twice a day and tell the administrators |
+| `UPDATE_CHECK` | `true` | look for a new release on GitHub twice a day, and when an administrator opens the app (at most once an hour), and tell the administrators |
 | `SOURCE_URL` | this repository | where the source code is offered (see [License](#license)) |
 | `PUBLIC_URL` | learned | the address the server is reached at from the internet, for [instant updates](#instant-updates); `off` turns them off |
 
@@ -288,9 +288,9 @@ With the service: `sudo systemctl stop ebi-furai`, `gunzip -c BACKUP.db.gz | sud
 - Service: run the install command again.
 
 Installed apps pick up the new version the next time they are opened. When a new release is out, administrators
-see it when they open the app, with what changed and the command for their installation, and get a notification
-on the devices where notifications are on (`UPDATE_CHECK=false` turns this off: then the server never contacts
-GitHub).
+see it when they open the app, with what changed and the command for their installation; a dot stays on the
+Settings button until the server is updated. They also get a notification on the devices where notifications are
+on. `UPDATE_CHECK=false` turns this off: then the server never contacts GitHub.
 
 ## Locked out?
 
