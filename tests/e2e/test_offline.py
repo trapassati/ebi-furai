@@ -26,5 +26,25 @@ def offline_actions_are_sent(browser):
     check(sql("SELECT starred FROM articles WHERE id = ?", aid)[0][0] == 1, "back online: the star reaches the server")
 
 
+def full_text_error_is_not_offline(browser):
+    ctx = context(browser)
+    pg = login(ctx)
+    open_collection(pg, 3)
+    pg.wait_for_timeout(2500)
+    pg.click("#pane-list .arow >> nth=0")
+    pg.wait_for_selector("#pane-reader .article-body")
+    # An error page from the tunnel, while the server is there.
+    pg.route("**/fulltext", lambda r: r.fulfill(status=502, content_type="text/html", body="<h1>Bad gateway</h1>"))
+    pg.click("#pane-reader button[aria-label='Testo completo']")
+    pg.wait_for_selector("text=Il server non ha risposto: riprova")
+    check(pg.locator("text=Sei offline").count() == 0, "server reachable: the app does not say offline")
+    ctx.set_offline(True)
+    pg.unroute("**/fulltext")
+    pg.wait_for_timeout(8500)  # one notice every 8 seconds
+    pg.click("#pane-reader button[aria-label='Testo completo']")
+    pg.wait_for_selector("text=Sei offline: il testo completo")
+    check(True, "no connection: the app says offline")
+
+
 if __name__ == "__main__":
-    run(offline_actions_are_sent)
+    run(offline_actions_are_sent, full_text_error_is_not_offline)

@@ -103,6 +103,9 @@ func FetchPage(ctx context.Context, client *http.Client, pageURL string) (*Page,
 		}
 		out.HTML = Sanitize(buf.String(), final)
 	}
+	if declared := declaredArticle(page, out.HTML, final); declared != "" {
+		out.HTML = declared
+	}
 	return out, nil
 }
 
