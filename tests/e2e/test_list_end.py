@@ -152,5 +152,30 @@ def new_articles_do_not_move_rows(browser):
     check(pg.evaluate(tops) == before, "and the list on screen does not move")
 
 
+def header_updated_in_place(browser):
+    # Emptying the title and the count, even for an instant, makes Safari
+    # drop the list when it is at its end (Chromium does not: here we check
+    # that they are never emptied).
+    pg = login(context(browser))
+    pg.evaluate("localStorage.setItem('prefs', JSON.stringify({...JSON.parse(localStorage.getItem('prefs')||'{}'), mark_on_scroll: true}))")
+    pg.reload()
+    pg.wait_for_selector(".deck-card")
+    open_collection(pg, 0)
+    pg.wait_for_timeout(500)
+    count = pg.inner_text("#pane-list .page-sub")
+    pg.evaluate("""() => {
+      window.emptied = 0;
+      new MutationObserver((list) => { window.emptied += list.length; })
+        .observe(document.querySelector('#pane-list .list-head'), { subtree: true, childList: true });
+    }""")
+    to_end(pg)
+    pg.wait_for_timeout(900)
+    after = pg.inner_text("#pane-list .page-sub")
+    check(unread() < 120 and after != count, f"the articles scrolled past are read, the count follows ({count} -> {after})")
+    check(pg.evaluate("window.emptied") == 0, "the title and the count change in place")
+    check(pg.evaluate(f"{LIST}.scrollTop >= {LIST}.scrollHeight - {LIST}.clientHeight - 1"), "the list stays at its end")
+    check(not pg.errors, "no page errors")
+
+
 if __name__ == "__main__":
-    run(flick_and_pull, missing_pictures, next_page_in_time, new_articles_do_not_move_rows)
+    run(flick_and_pull, missing_pictures, next_page_in_time, new_articles_do_not_move_rows, header_updated_in_place)

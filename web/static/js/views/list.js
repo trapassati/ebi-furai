@@ -206,12 +206,23 @@ function sourceUnread() {
   return 0;
 }
 
+// setText changes the words of an element without emptying it. Replacing its
+// content can make WebKit (iPhone, iPad) lay the list out without it for a
+// moment: at the end of the list the scroll position was cut by the height of
+// the title and the line under it, and never put back.
+function setText(el, text) {
+  if (el.textContent === text) return;
+  const node = el.firstChild;
+  if (node && node === el.lastChild && node.nodeType === Node.TEXT_NODE) node.data = text;
+  else el.textContent = text;
+}
+
 export function renderListHeader() {
   if (!titleEl) return;
   const title = sourceTitle(state.source);
   if (titleEl.textContent && titleEl.textContent !== title) motion.swapText([titleEl, subtitleEl]);
-  titleEl.textContent = title;
-  smallTitle.textContent = title;
+  setText(titleEl, title);
+  setText(smallTitle, title);
   let sub;
   if (state.source === 'starred') {
     sub = state.sources ? t('{0} articles', state.sources.starred) : '';
@@ -228,7 +239,7 @@ export function renderListHeader() {
   const f = effectiveFilter();
   if (f === 'starred' && state.source !== 'starred') sub += t(', starred only');
   if (!offlineStatus.online) sub = t('Offline, saved articles');
-  subtitleEl.textContent = sub;
+  setText(subtitleEl, sub);
   const icons = { starred: ['o-star', 's-star'], unread: ['x-ring', 'x-dot'], all: ['o-list-bullet', 'o-list-bullet'] };
   for (const b of filterBtns) {
     const on = b.dataset.v === f;
