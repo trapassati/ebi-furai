@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.23.3
+
+- **iPhone and iPad, the jump at the end of a list, found**: with "Mark as read while scrolling", a moment after the
+  list stopped at its end it dropped by the height of its title. The count under the title is now updated in place,
+  so the list stays where it is.
+
 ## 1.23.2
 
 - **The update notice now works with Docker**: the published images carried their version as "v1.23.1" instead of
