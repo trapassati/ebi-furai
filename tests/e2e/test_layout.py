@@ -92,6 +92,15 @@ def ipad_hide_first_column(browser):
     check(not pg.errors, "no page errors")
 
 
+def home_icons_aligned(browser):
+    left = "s => document.querySelector(s).getBoundingClientRect().left"
+    for name, device in {"iPhone": IPHONE, "iPad": {"viewport": {"width": 1180, "height": 820}, "has_touch": True, "is_mobile": True}}.items():
+        pg = login(context(browser, device))
+        deck = pg.evaluate(left, "#pane-sources .deck-card .tile")
+        feed = pg.evaluate(left, "#pane-sources .feed-row:not(.nested) > :is(.tile, .feed-badge)")
+        check(abs(deck - feed) < 0.5, f"{name}: feed icons in line with the collections ({deck} / {feed})")
+
+
 def settings_pages(browser):
     # iPhone: the list of sections, a page slides in, back or a swipe from
     # the left edge returns to the list.
@@ -164,4 +173,4 @@ def settings_pages(browser):
 
 
 if __name__ == "__main__":
-    run(duo_rotations_keep_place, desktop_scale_and_keys, touch_devices_unscaled, ipad_hide_first_column, settings_pages)
+    run(duo_rotations_keep_place, desktop_scale_and_keys, touch_devices_unscaled, ipad_hide_first_column, home_icons_aligned, settings_pages)

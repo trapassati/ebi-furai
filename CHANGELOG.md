@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.23.5
+
+- **iPhone, the icons of the feeds line up with those of the collections** in the home: folders and feeds start a
+  little further to the right.
+
 ## 1.23.4
 
 - **No more tags in the text of HDblog articles**: feeds that escape their HTML twice showed `<strong>` and the like

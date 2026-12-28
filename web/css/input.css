@@ -460,6 +460,10 @@ html.ios-app {
 
   /* ---- feed rows with progress bars ---- */
   .feed-rows { padding: 0 calc(8px * var(--ui)); }
+  /* phone layout: the icons of the feeds start where those of the collections do
+     (20px of the deck + 12px of the card or row) */
+  html:not(.desk) body[data-cols="1"] .feed-rows { padding-left: calc(20px * var(--ui)); }
+  html:not(.desk) body[data-cols="1"] .feed-rows.reorder { padding-right: calc(20px * var(--ui)); }
   .feed-row { border-radius: calc(14px * var(--ui)); padding: calc(10px * var(--ui)) calc(12px * var(--ui)); }
   .feed-row .meta { display: flex; align-items: baseline; justify-content: space-between; gap: calc(8px * var(--ui)); font-size: 0.75rem; color: var(--c-muted); }
   .feed-row .name { font-size: 1rem; font-weight: 600; line-height: 1.25; }
