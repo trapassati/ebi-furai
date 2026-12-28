@@ -484,12 +484,14 @@ func buildArticle(it *gofeed.Item, feedBase *url.URL, siteURL string, cutoff int
 		// description.
 		raw = mediaHTML(it, link, thumbnail(it, "", base))
 		fromMedia = true
+	} else {
+		raw = content.UnescapeTags(raw)
 	}
 	clean := content.Sanitize(raw, base)
 	text := content.PlainText(clean)
 	preview := text
 	if !fromMedia {
-		// Feeds that escape their HTML twice: no "<strong>" in the preview.
+		// A tag left open by a cut text: no "<strong>" in the preview.
 		preview = content.StripEscapedTags(text)
 	}
 

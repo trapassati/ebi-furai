@@ -79,3 +79,21 @@ func TestFetchFullTextDeclared(t *testing.T) {
 		t.Fatalf("hidden text used: %q", full)
 	}
 }
+
+// A site that declares the summary of the article as its text: the summary,
+// shown under the title, must not replace the article.
+func TestFetchFullTextSummaryDeclared(t *testing.T) {
+	const summary = "The company asks the High Court to cancel the rights on the design of its rival, while its own car stays out of the European market."
+	page := `<!doctype html><html><head><title>The design case</title><meta name="description" content="` + summary + `">
+<script type="application/ld+json">{"@type":"NewsArticle","description":"` + summary + `","articleBody":"` + summary + `"}</script></head>
+<body><main><div><h1>The design case</h1><p>` + summary + `</p></div><section>` +
+		strings.Repeat(`<p>The judges will hear both sides, and the ruling, whatever it says, will not apply on the other side of the Channel.</p>`, 8) +
+		`</section></main></body></html>`
+	full, err := FetchFullText(context.Background(), pageClient(t, page), "http://example.test/design")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(full, "The judges will hear both sides") {
+		t.Fatalf("html %q", full)
+	}
+}

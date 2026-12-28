@@ -652,7 +652,7 @@ func grItemJSON(it *store.APIItem) map[string]any {
 		"alternate":     links,
 		"categories":    cats,
 		"origin":        map[string]string{"streamId": feed, "title": it.FeedTitle, "htmlUrl": it.SiteURL},
-		"summary":       map[string]string{"direction": "ltr", "content": apiImages.Rewrite(it.Content)},
+		"summary":       map[string]string{"direction": "ltr", "content": feedHTML(apiImages, it.Content, it.URL)},
 	}
 }
 

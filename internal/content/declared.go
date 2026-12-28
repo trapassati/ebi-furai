@@ -46,6 +46,11 @@ func declaredArticle(page []byte, extracted string, base *url.URL) string {
 	middle := string(body[(len(body)-declaredProbe)/2:][:declaredProbe])
 	end := string(body[len(body)-declaredProbe:])
 	got := squash(PlainText(extracted))
+	// Some sites (HDmotori) declare the summary as the text of the article:
+	// it must not take the place of a longer text.
+	if len([]rune(got)) > len(body) && isSummary(doc, string(body)) {
+		return ""
+	}
 	if strings.Contains(got, start) || strings.Contains(got, middle) || strings.Contains(got, end) {
 		return ""
 	}
@@ -75,6 +80,23 @@ func declaredArticle(page []byte, extracted string, base *url.URL) string {
 		return ""
 	}
 	return Sanitize(buf.String(), base)
+}
+
+// isSummary reports whether body, already squashed, is what the page gives as
+// its description.
+func isSummary(doc *html.Node, body string) bool {
+	for n := range doc.Descendants() {
+		if n.DataAtom != atom.Meta {
+			continue
+		}
+		switch strings.ToLower(attr(n, "name") + attr(n, "property")) {
+		case "description", "og:description", "twitter:description":
+			if strings.Contains(squash(PlainText(attr(n, "content"))), body) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // declaredBody returns the longest articleBody of the JSON-LD blocks.

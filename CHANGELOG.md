@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.23.4
+
+- **No more tags in the text of HDblog articles**: feeds that escape their HTML twice showed `<strong>` and the like
+  in the open article, and lost its headings, links and pictures. Articles already downloaded are fixed too.
+- **Full text on HDmotori**: "no readable content found" on articles that were perfectly readable. The site declares
+  the summary as the text of the article, and the summary took its place.
+
 ## 1.23.3
 
 - **iPhone and iPad, the jump at the end of a list, found**: with "Mark as read while scrolling", a moment after the
