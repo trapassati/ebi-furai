@@ -30,9 +30,21 @@ func (s *Server) decorate(a *store.ArticleSummary) {
 	a.Thumbnail = s.images.URL(a.Thumbnail)
 	// Previews stored before double-escaped markup was removed (YouTube
 	// descriptions are plain text: their tags are the author's own).
-	if !strings.Contains(a.URL, "youtube.com/") && !strings.Contains(a.URL, "youtu.be/") {
+	if !youTubeURL(a.URL) {
 		a.Preview = content.StripEscapedTags(a.Preview)
 	}
+}
+
+func youTubeURL(u string) bool {
+	return strings.Contains(u, "youtube.com/") || strings.Contains(u, "youtu.be/")
+}
+
+// feedHTML is the text of an article as its feed sent it, ready to be shown.
+func feedHTML(images *content.ImageSigner, stored, articleURL string) string {
+	if !youTubeURL(articleURL) {
+		stored = content.SanitizeStored(stored, content.ParseBase(articleURL))
+	}
+	return images.Rewrite(stored)
 }
 
 func (s *Server) handleListArticles(w http.ResponseWriter, r *http.Request) {
@@ -170,7 +182,7 @@ func (s *Server) articleJSON(a *store.Article) map[string]any {
 		"id": a.ID, "feed_id": a.FeedID, "feed_title": a.FeedTitle, "feed_has_icon": a.FeedHasIcon,
 		"title": a.Title, "url": a.URL, "author": a.Author, "published_at": a.PublishedAt, "preview": a.Preview,
 		"read": a.Read, "starred": a.Starred, "site_url": a.SiteURL, "thumbnail": a.Thumbnail,
-		"content": s.images.Rewrite(a.Content), "has_full": a.HasFull, "words": a.Words,
+		"content": feedHTML(s.images, a.Content, a.URL), "has_full": a.HasFull, "words": a.Words,
 		"full_content": s.images.Rewrite(a.FullContent), "saved": a.Saved,
 	}
 	if a.SnoozedUntil > 0 {
