@@ -97,3 +97,26 @@ func TestFetchFullTextSummaryDeclared(t *testing.T) {
 		t.Fatalf("html %q", full)
 	}
 }
+
+// The page is converted to UTF-8 once, from the charset it declares: nothing
+// guesses it again. Soft hyphens go away and accents are composed, so the
+// search and the filters find the words.
+func TestFetchPageEncoding(t *testing.T) {
+	filler := strings.Repeat("<p>We walked along the river for hours, talking about everything and nothing, until the light went down behind the hills.</p>", 6)
+	for name, c := range map[string]struct{ text, want string }{
+		"one accent":       {"The caf\u00e9 was closed.", "The caf\u00e9 was closed."},
+		"curly quotes":     {"She said \u201cno\u201d, then left \u2014 at once.", "\u201cno\u201d, then left \u2014 at once."},
+		"soft hyphens":     {"An extra\u00adordinary place.", "An extraordinary place."},
+		"combining accent": {"The cafe\u0301 was closed.", "The caf\u00e9 was closed."},
+		"japanese":         {"\u30a8\u30d3\u30d5\u30e9\u30a4\u3092\u98df\u3079\u307e\u3057\u305f\u3002", "\u30a8\u30d3\u30d5\u30e9\u30a4\u3092\u98df\u3079\u307e\u3057\u305f\u3002"},
+	} {
+		page := "<!doctype html><html><head><title>A long walk</title></head><body><article><p>" + c.text + "</p>" + filler + "</article></body></html>"
+		p, err := FetchPage(context.Background(), pageClient(t, page), "http://example.test/walk")
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if !strings.Contains(PlainText(p.HTML), c.want) {
+			t.Errorf("%s: %q not in %q", name, c.want, PlainText(p.HTML)[:120])
+		}
+	}
+}
