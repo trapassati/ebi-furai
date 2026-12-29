@@ -1,5 +1,5 @@
 // "Filtri per parole": hide or mark as read the articles that talk about
-// something (football on a news site). The words match whole, without
+// something (football on a news site). Words and phrases match whole, without
 // caring for capitals and accents; "juve*" also matches "Juventus".
 
 import { locale, t } from '../i18n.js';
@@ -169,11 +169,11 @@ function newFilter({ feed, after }) {
 
   const form = h('form', { class: 'px-5 pt-1 pb-3 flex flex-col gap-4', novalidate: true },
     h('div', { class: 'sheet-title pt-1', text: t('New filter') }),
-    labelled(t('Words'), words, t('Separate them with a comma. Whole words count, ignoring capitals and accents; with * at the end, also the words starting like that (juve* matches Juventus).')),
+    labelled(t('Words or phrases'), words, t('Separate them with a comma. Whole words and phrases count, ignoring capitals and accents; with * at the end, also the words starting like that (juve* matches Juventus).')),
     labelled(t('What to do'), segmented([['hide', t('Hide')], ['read', t('Mark as read|filter')]], action, (v) => { action = v; })),
     labelled(t('Where'), where),
     h('div', { class: 'group px-4' },
-      row(t('Search the text too'), t('The title is usually enough: with the text the filter catches more, also by mistake.'), inBody),
+      row(t('Search the text too'), t('The title is usually enough: with the text the filter catches more, also by mistake. It includes the full text, in feeds that always download it.'), inBody),
       row(t('Apply to articles already here'), t('Otherwise it only applies to new ones.'), existing)),
     preview, errorBox,
     h('div', { class: 'flex gap-3 pt-1' },

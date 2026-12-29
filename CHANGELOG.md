@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.24.0
+
+- **Filters look in the full text too**: with "Search the text too", a filter now also checks the full text of the
+  article as soon as it is downloaded, in the feeds that always download it. Until now it only saw the title and the
+  text sent by the feed, often just a summary. New filters find the full texts already downloaded.
+- The filter page says that whole phrases work, not only single words ("deal of the day").
+
 ## 1.23.5
 
 - **iPhone, the icons of the feeds line up with those of the collections** in the home: folders and feeds start a

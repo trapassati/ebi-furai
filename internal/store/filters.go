@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/trapassati/ebi-furai/internal/filter"
@@ -131,14 +132,15 @@ type FilterCandidate struct {
 	FolderID int64
 	Title    string
 	Content  string // HTML, only loaded when the body is searched too
+	Full     string // the full text, if downloaded: same
 }
 
 // FilterCandidates returns the unread, visible, not starred articles of a
 // user, in a scope (feedID or folderID, both 0 for all), newest first.
 func (s *Store) FilterCandidates(userID, feedID, folderID int64, withBody bool) ([]FilterCandidate, error) {
-	body := "''"
+	body := "'', ''"
 	if withBody {
-		body = "a.content"
+		body = "a.content, a.full_content"
 	}
 	q := `SELECT a.id, a.feed_id, COALESCE(f.folder_id, 0), a.title, ` + body + `
 		FROM articles a JOIN feeds f ON f.id = a.feed_id
@@ -160,7 +162,7 @@ func (s *Store) FilterCandidates(userID, feedID, folderID int64, withBody bool) 
 	var list []FilterCandidate
 	for rows.Next() {
 		var c FilterCandidate
-		if err := rows.Scan(&c.ID, &c.FeedID, &c.FolderID, &c.Title, &c.Content); err != nil {
+		if err := rows.Scan(&c.ID, &c.FeedID, &c.FolderID, &c.Title, &c.Content, &c.Full); err != nil {
 			return nil, err
 		}
 		list = append(list, c)
@@ -225,14 +227,18 @@ func (s *Store) updateIDs(q string, head []any, ids []int64) ([]int64, error) {
 
 // PendingFullText is an article waiting for its full text.
 type PendingFullText struct {
-	ID  int64
-	URL string
+	ID       int64
+	URL      string
+	UserID   int64
+	FeedID   int64
+	FolderID int64
 }
 
 // PendingFullTexts returns the newest articles waiting for the background
 // download (of enabled users, fetched in the last days).
 func (s *Store) PendingFullTexts(since int64, limit int) ([]PendingFullText, error) {
-	rows, err := s.DB.Query(`SELECT a.id, a.url FROM articles a
+	rows, err := s.DB.Query(`SELECT a.id, a.url, a.user_id, a.feed_id, COALESCE(f.folder_id, 0)
+		FROM articles a JOIN feeds f ON f.id = a.feed_id
 		WHERE a.full_tried = 0 AND a.fetched_at >= ?
 		AND EXISTS (SELECT 1 FROM users u WHERE u.id = a.user_id AND u.disabled = 0)
 		ORDER BY a.id DESC LIMIT ?`, since, limit)
@@ -243,7 +249,7 @@ func (s *Store) PendingFullTexts(since int64, limit int) ([]PendingFullText, err
 	var list []PendingFullText
 	for rows.Next() {
 		var p PendingFullText
-		if err := rows.Scan(&p.ID, &p.URL); err != nil {
+		if err := rows.Scan(&p.ID, &p.URL, &p.UserID, &p.FeedID, &p.FolderID); err != nil {
 			return nil, err
 		}
 		list = append(list, p)
@@ -253,23 +259,54 @@ func (s *Store) PendingFullTexts(since int64, limit int) ([]PendingFullText, err
 
 // FullTextDone records the result of a background download (html empty
 // when it failed: the reader keeps the feed's text); text, its plain text,
-// goes into the search index.
-func (s *Store) FullTextDone(id int64, html, text string, words int) error {
+// goes into the search index and through the filters that search the text.
+func (s *Store) FullTextDone(p PendingFullText, html, text string, words int) error {
+	hiddenBy, read, err := s.decideFullText(p, text)
+	if err != nil {
+		return err
+	}
 	tx, err := s.DB.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 	if _, err := tx.Exec(`UPDATE articles SET full_tried = 1, full_content = CASE WHEN ?1 <> '' THEN ?1 ELSE full_content END,
-		words = MAX(COALESCE(words, 0), ?2) WHERE id = ?3`, html, words, id); err != nil {
+		words = MAX(COALESCE(words, 0), ?2) WHERE id = ?3`, html, words, p.ID); err != nil {
 		return err
 	}
 	if html != "" {
-		if err := indexFullText(tx, id, text); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		if err := indexFullText(tx, p.ID, text); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
 	}
+	// What was read, starred or snoozed while the page was downloading stays
+	// as it is; a filter deleted meanwhile must not leave hidden articles.
+	const untouched = ` WHERE id = ? AND read = 0 AND starred = 0 AND hidden_by IS NULL`
+	if hiddenBy != 0 {
+		_, err = tx.Exec(`UPDATE articles SET hidden_by = ?, read = 1`+untouched+` AND EXISTS (SELECT 1 FROM filters WHERE id = ?)`,
+			hiddenBy, p.ID, hiddenBy)
+	} else if read {
+		_, err = tx.Exec(`UPDATE articles SET read = 1`+untouched, p.ID)
+	}
+	if err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// decideFullText is filter.Decide on a full text just downloaded. The title
+// and the feed's text were checked when the article arrived.
+func (s *Store) decideFullText(p PendingFullText, text string) (hiddenBy int64, read bool, err error) {
+	if text == "" {
+		return 0, false, nil
+	}
+	rules, err := s.FilterRules(p.UserID)
+	if err != nil {
+		return 0, false, err
+	}
+	rules = slices.DeleteFunc(rules, func(r *filter.Rule) bool { return !r.InBody })
+	hiddenBy, read = filter.Decide(rules, p.FeedID, p.FolderID, "", text)
+	return hiddenBy, read, nil
 }
 
 // ExpireFullTexts gives up on articles that waited too long (the feed was

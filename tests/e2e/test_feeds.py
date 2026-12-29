@@ -137,5 +137,27 @@ def filters_mark_read_undo(browser):
     check(not pg.errors, "no page errors")
 
 
+def filter_phrase_in_full_text(browser):
+    art = sql("SELECT id FROM articles WHERE title = 'Articolo numero 5'")[0][0]
+    with db() as c:
+        c.execute("UPDATE articles SET full_content = '<p>Ecco le <b>Offerte</b> del giorno.</p>' WHERE id = ?", (art,))
+    pg = login(context(browser))
+    pg.click("button[aria-label=Impostazioni]")
+    pg.wait_for_timeout(700)
+    settings_page(pg, "feeds")
+    pg.click("text=Filtri per parole")
+    pg.click(".sheet button:has-text('Nuovo filtro')")
+    pg.fill(".sheet input[placeholder^='calcio']", "offerte del giorno")
+    pg.wait_for_selector("text=Ora non prende nessun articolo")
+    check(True, "the title alone doesn't have the phrase")
+    pg.click(".sheet .switch-row:has-text('Cerca anche nel testo') .switch")
+    pg.wait_for_selector("text=Ora prende 1 articolo non letto")
+    check(True, "a phrase is found in the full text already downloaded")
+    pg.click(".sheet form button:has-text('Crea filtro')")
+    pg.wait_for_selector(".toast:has-text('1 articolo nascosto')")
+    check(sql("SELECT hidden_by IS NOT NULL FROM articles WHERE id = ?", art)[0][0] == 1, "and the article is hidden")
+    check(not pg.errors, "no page errors")
+
+
 if __name__ == "__main__":
-    run(feed_settings, full_text_shown, opens_on_site, filters_hide_and_undo, filters_mark_read_undo)
+    run(feed_settings, full_text_shown, opens_on_site, filters_hide_and_undo, filters_mark_read_undo, filter_phrase_in_full_text)

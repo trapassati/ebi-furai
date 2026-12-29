@@ -68,7 +68,7 @@ func (f *Fetcher) fullTextBatch(ctx context.Context) int {
 				slog.Debug("full text failed", "article", p.ID, "url", p.URL, "err", err)
 			}
 			text := content.PlainText(html)
-			if err := f.store.FullTextDone(p.ID, html, text, dedup.Words(text)); err != nil {
+			if err := f.store.FullTextDone(p, html, text, dedup.Words(text)); err != nil {
 				slog.Error("full text save", "article", p.ID, "err", err)
 			}
 		})
