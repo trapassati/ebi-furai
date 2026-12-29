@@ -12,7 +12,9 @@ import (
 	"time"
 
 	readability "codeberg.org/readeck/go-readability/v2"
+	"golang.org/x/net/html"
 	"golang.org/x/net/html/charset"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/trapassati/ebi-furai/internal/netsafe"
 )
@@ -80,7 +82,14 @@ func FetchPage(ctx context.Context, client *http.Client, pageURL string) (*Page,
 	if f := AdFilter(); f != nil {
 		page = f.CleanDocument(page, final.Hostname())
 	}
-	article, err := readability.FromReader(bytes.NewReader(page), final)
+	// The page is already UTF-8: it is parsed here because readability's own
+	// reader would guess the charset a second time.
+	doc, err := html.Parse(bytes.NewReader(cleanText(page)))
+	if err != nil {
+		return nil, fmt.Errorf("extraction failed: %w", err)
+	}
+	parser := readability.NewParser()
+	article, err := parser.ParseAndMutate(doc, final)
 	if err != nil {
 		return nil, fmt.Errorf("extraction failed: %w", err)
 	}
@@ -107,6 +116,13 @@ func FetchPage(ctx context.Context, client *http.Client, pageURL string) (*Page,
 		out.HTML = declared
 	}
 	return out, nil
+}
+
+// cleanText drops the invisible soft hyphens and composes the accents, so
+// that words compare equal however the site writes them.
+func cleanText(page []byte) []byte {
+	page = bytes.ToValidUTF8(page, []byte("\uFFFD"))
+	return norm.NFC.Bytes(bytes.ReplaceAll(page, []byte("\u00AD"), nil))
 }
 
 // ParseBase parses a URL used as base for relative links; nil on failure.

@@ -2,6 +2,11 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.24.1
+
+- **No more garbled accents in the full text**: on pages with only a few accented letters or curly quotes, "café"
+  could turn into "cafÃ©". The encoding was guessed a second time after the page had already been converted.
+
 ## 1.24.0
 
 - **Filters look in the full text too**: with "Search the text too", a filter now also checks the full text of the
