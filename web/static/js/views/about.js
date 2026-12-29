@@ -10,7 +10,7 @@ import { h, icon, openSheet, showError, tile } from '../ui.js';
 // in web/static/vendor, the sprite and the build (README, "Versioni").
 const APP_PARTS = [
   { name: 'GSAP', version: '3.15.1', license: 'GSAP Standard "No Charge" License', by: 'GreenSock / Webflow', url: 'https://gsap.com/community/standard-license/' },
-  { name: 'Lenis', version: '1.3.27', license: 'MIT', by: 'darkroom.engineering', url: 'https://github.com/darkroomengineering/lenis' },
+  { name: 'Lenis', version: '1.3.32', license: 'MIT', by: 'darkroom.engineering', url: 'https://github.com/darkroomengineering/lenis' },
   { name: 'Heroicons', version: '2.2.0', license: 'MIT', by: 'Tailwind Labs', url: 'https://github.com/tailwindlabs/heroicons' },
   { name: 'Outfit', version: '5.3.0', license: 'SIL Open Font License 1.1', by: 'The Outfit Project Authors', url: 'https://github.com/Outfitio/Outfit-Fonts' },
   { name: 'M PLUS Rounded 1c', version: t('1.060, only for エビフライ'), license: 'SIL Open Font License 1.1', by: 'The Rounded M+ Project Authors', url: 'https://github.com/coz-m/MPLUS_FONTS' },

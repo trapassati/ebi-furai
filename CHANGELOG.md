@@ -8,6 +8,7 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   article as soon as it is downloaded, in the feeds that always download it. Until now it only saw the title and the
   text sent by the feed, often just a summary. New filters find the full texts already downloaded.
 - The filter page says that whole phrases work, not only single words ("deal of the day").
+- The libraries are up to date (Lenis 1.3.32, golang.org/x/crypto and x/net among them).
 
 ## 1.23.5
 
