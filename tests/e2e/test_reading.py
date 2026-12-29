@@ -429,7 +429,11 @@ def listen_settings(browser):
     # Choosing a voice says a few words with it and keeps it on the device.
     pg.locator(".settings-sheet .picker:has-text('Automatica: Federica')").click()
     pg.click(".sheet .row-btn:has-text('Alice (IT)')")
-    pg.wait_for_timeout(300)
+    # The sheet closes first: on a slow machine that takes a while.
+    for _ in range(50):
+        if pg.evaluate("window.__said.length"):
+            break
+        pg.wait_for_timeout(100)
     last = pg.evaluate("window.__said[window.__said.length - 1]")
     check(last["voice"] == "Alice", f"the chosen voice is tried ({last})")
     saved = pg.evaluate("JSON.parse(localStorage.getItem('prefs')).listen_voices")
