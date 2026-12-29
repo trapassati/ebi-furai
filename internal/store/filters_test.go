@@ -116,7 +116,7 @@ func TestFeedFullTextQueue(t *testing.T) {
 	if len(p) != 1 || p[0].URL != "https://e.com/a" {
 		t.Fatalf("turning it on queues the unread ones with a link: %v", p)
 	}
-	st.FullTextDone(p[0].ID, "<p>tutto il racconto del pellicano</p>", "tutto il racconto del pellicano", 5)
+	st.FullTextDone(p[0], "<p>tutto il racconto del pellicano</p>", "tutto il racconto del pellicano", 5)
 	a, _ := st.GetArticle(uid, p[0].ID)
 	if !a.HasFull {
 		t.Fatal("full text saved")
@@ -135,5 +135,72 @@ func TestFeedFullTextQueue(t *testing.T) {
 	info, _ := st.FeedInfo(uid, fid)
 	if !info.FullText || info.OpenWeb {
 		t.Fatalf("feed info %+v", info)
+	}
+}
+
+// The filters that search the text also see the full text, when it arrives.
+func TestFullTextFilters(t *testing.T) {
+	st, uid, fid := newTestStore(t)
+	other, _ := st.CreateFeed(uid, "https://example.com/other", "O", "", 0)
+	hide := &FilterInfo{Terms: []string{"offerte del giorno"}, Action: "hide", InBody: true}
+	for _, f := range []*FilterInfo{
+		hide,
+		{Terms: []string{"oroscopo"}, Action: "read", InBody: true},
+		{Terms: []string{"calcio"}, Action: "hide"},                             // title only
+		{Terms: []string{"meteo"}, Action: "hide", InBody: true, FeedID: other}, // another feed
+	} {
+		if err := st.CreateFilter(uid, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		name, text   string
+		before       string // what happens during the download
+		hidden, read bool
+	}{
+		{"hide", "Ecco le Offerte del giorno.", "", true, true},
+		{"read", "Il tuo oroscopo.", "", false, true},
+		{"words apart", "Offerte, ma non del giorno.", "", false, false},
+		{"title only", "Si parla di calcio.", "", false, false},
+		{"other feed", "Il meteo.", "", false, false},
+		{"starred", "Offerte del giorno.", "UPDATE articles SET starred = 1 WHERE id = ?", false, false},
+		{"opened", "Offerte del giorno.", "UPDATE articles SET read = 1 WHERE id = ?", false, true},
+		{"failed", "", "", false, false},
+	}
+	for i, c := range cases {
+		if _, err := st.InsertArticles(fid, uid, true, []NewArticle{
+			{GUIDHash: c.name, Title: c.name, PublishedAt: int64(i), URL: "https://e.com/" + fmt.Sprint(i)}}); err != nil {
+			t.Fatal(err)
+		}
+		p, _ := st.PendingFullTexts(0, 10)
+		if len(p) != 1 {
+			t.Fatalf("%s: pending %v", c.name, p)
+		}
+		if c.before != "" {
+			st.DB.Exec(c.before, p[0].ID)
+		}
+		if err := st.FullTextDone(p[0], c.text, c.text, 3); err != nil {
+			t.Fatal(err)
+		}
+		var hidden, read bool
+		st.DB.QueryRow(`SELECT hidden_by IS NOT NULL, read FROM articles WHERE id = ?`, p[0].ID).Scan(&hidden, &read)
+		if hidden != c.hidden || read != c.read {
+			t.Errorf("%s: hidden %v read %v, want %v %v", c.name, hidden, read, c.hidden, c.read)
+		}
+	}
+	// A new filter gets the full text of the articles already here.
+	cands, err := st.FilterCandidates(uid, 0, 0, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, c := range cands {
+		found = found || c.Full == "Si parla di calcio."
+	}
+	if !found {
+		t.Errorf("candidates without the full text: %+v", cands)
+	}
+	if n, err := st.DeleteFilter(uid, hide.ID); err != nil || n != 1 {
+		t.Errorf("deleting the filter brings the article back: %d %v", n, err)
 	}
 }

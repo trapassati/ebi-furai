@@ -56,7 +56,7 @@ The interface is in **English and Italian**, chosen from the device's language.
   offline is sent when the connection comes back.
 - **Notifications and badge**: a summary of what's unread at the times you choose, with the count on the
   app icon (iOS 16.4 and later, Android, desktop browsers).
-- **Tidy feeds**: keyword filters that hide or mark as read ("football", "horoscope*"), duplicates merged
+- **Tidy feeds**: keyword and phrase filters that hide or mark as read ("football", "deal of the day", "horoscope*"), duplicates merged
   across feeds (a newspaper and Google News), ad filtering with EasyList, per-feed short names.
 - **Feed health**: feeds that stop working are listed with what the error means and what to do.
 - **iPad, iPhone Duo and desktop layouts**: two or three columns, side-by-side pages on foldables. On a

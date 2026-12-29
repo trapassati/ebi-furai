@@ -62,7 +62,7 @@ const SHELL = [
   '/static/legal/Go-LICENSE.txt',
   '/static/legal/NOTICE.txt',
   '/static/vendor/gsap-3.15.1.min.js',
-  '/static/vendor/lenis-1.3.27.min.js',
+  '/static/vendor/lenis-1.3.32.min.js',
   '/static/icons/sprite.svg?v=' + VERSION, // versioned: never served from a stale HTTP cache
   '/static/fonts/outfit-latin.woff2',
   '/static/fonts/outfit-latin-ext.woff2',

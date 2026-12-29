@@ -46,11 +46,11 @@ func (s *Server) matching(userID int64, rule *filter.Rule) ([]store.FilterCandid
 	}
 	var out []store.FilterCandidate
 	for _, c := range list {
-		text := ""
+		text, full := "", ""
 		if rule.InBody {
-			text = content.PlainText(c.Content)
+			text, full = content.PlainText(c.Content), content.PlainText(c.Full)
 		}
-		if rule.Match(c.Title, text) {
+		if rule.Match(c.Title, text) || rule.Match("", full) {
 			out = append(out, c)
 		}
 	}
