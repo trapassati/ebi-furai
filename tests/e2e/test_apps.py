@@ -188,5 +188,68 @@ def update_notice(browser):
     check(status("/api/admin/update") == 401, "the update status needs an administrator's session")
 
 
+def update_from_the_app(browser):
+    """A server installed as a Linux service: button, nightly updates, and
+    what the app says when an update does not work."""
+    st = json.loads(json.dumps(UPDATE))
+    st["update"]["install"] = "service"
+    st["self"] = {"auto": False, "requested": False, "result": {"status": "", "step": "", "version": "", "from": "", "at": 0}}
+    asked = []
+
+    def install(r):
+        asked.append(r.request.method)
+        r.fulfill(status=202, content_type="application/json", body='{"requested":true}')
+
+    def auto(r):
+        st["self"]["auto"] = r.request.post_data_json["enabled"]
+        r.fulfill(status=200, content_type="application/json", body=json.dumps({"auto": st["self"]["auto"]}))
+
+    ctx = context(browser)
+    ctx.route("**/api/admin/update", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(st)))
+    ctx.route("**/api/admin/update/install", install)
+    ctx.route("**/api/admin/update/auto", auto)
+    pg = login(ctx)
+    pg.click(".update-card-btn")
+    pg.wait_for_selector(".release-notes li")
+    check(pg.locator(".command-box").count() == 0, "a button instead of the command")
+    pg.click(".sheet button:has-text('Aggiorna ora')")
+    pg.wait_for_selector(".update-overlay")
+    check(asked == ["POST"], "the button asks the server")
+    st["self"]["result"] = {"status": "rolledback", "step": "start", "version": "9.0.0", "from": "1.1.0", "at": 1700000000}
+    pg.wait_for_selector(".update-overlay button")
+    check("quella di prima" in pg.inner_text(".update-overlay"), "a version that does not start is told")
+    pg.click(".update-overlay button")
+    pg.click(".sheet button:has-text('Fine')")
+    pg.wait_for_timeout(500)
+    pg.click("#pane-sources .gbtn.has-update")
+    pg.wait_for_timeout(700)
+    settings_page(pg, "update")
+    check(pg.locator(".settings-sheet .update-failed").count() == 1, "and stays written in its page")
+    pg.click(".settings-sheet button:has-text('Aggiorna ora')")
+    pg.wait_for_selector(".update-overlay")
+    st.update({"available": False, "update": {"current": "9.0.0", "latest": "9.0.0", "install": "service"}})
+    st["self"]["result"] = {"status": "ok", "step": "start", "version": "9.0.0", "from": "1.1.0", "at": 1700000100}
+    pg.wait_for_selector(".update-overlay", state="detached")
+    pg.wait_for_selector(".deck-card")
+    pg.wait_for_timeout(600)
+    check(pg.locator("#pane-sources .gbtn.has-update").count() == 0, "the app opens again on the new version")
+
+    pg.click("#pane-sources .gbtn[aria-label^=Impostazioni]")
+    pg.wait_for_timeout(700)
+    settings_page(pg, "updates")
+    pg.click(".settings-sheet .switch-row:has-text('Aggiorna automaticamente') .switch")
+    pg.wait_for_timeout(300)
+    check(st["self"]["auto"], "nightly updates are turned on in Administration")
+    st.update(json.loads(json.dumps(UPDATE)))
+    st["self"]["result"]["version"] = "8.0.0"
+    pg.evaluate("localStorage.removeItem('updateSnoozed')")
+    pg.reload()
+    pg.wait_for_selector("#pane-sources .gbtn.has-update")
+    pg.wait_for_timeout(600)
+    check(pg.locator(".update-card").count() == 0, "then no card asks to update")
+    check(not pg.errors, "no page errors")
+    check(status("/api/admin/update/install") in (401, 404, 405), "installing needs an administrator's session")
+
+
 if __name__ == "__main__":
-    run(sync_with_an_app, update_notice)
+    run(sync_with_an_app, update_notice, update_from_the_app)

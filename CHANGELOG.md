@@ -2,6 +2,18 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.25.0
+
+- **Update from the app, without Docker**: where Ebi Furai runs as a Linux service, administrators install a new
+  version with "Update now". The program and the database are set aside first: if the new version does not start,
+  both come back by themselves.
+- **Automatic updates**, if you want them: Settings → Administration → Updates. New versions are installed at night.
+  Off until you turn it on.
+- The install command does the same when it updates: a version that does not start is taken away.
+
+If you installed the service before this version, run the install command one last time to get all this. With Docker
+nothing changes.
+
 ## 1.24.1
 
 - **No more garbled accents in the full text**: on pages with only a few accented letters or curly quotes, "café"

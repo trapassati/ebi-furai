@@ -115,7 +115,7 @@ def run(*tests):
 # Pages that live inside another one: sounds in Appearance, statistics in
 # Feeds, the administrator's pages in Administration.
 SETTINGS_PARENT = {"sounds": "appearance", "stats": "feeds", "users": "admin",
-                   "backup": "admin", "ads": "admin", "websub": "admin"}
+                   "backup": "admin", "ads": "admin", "websub": "admin", "updates": "admin"}
 
 
 def settings_page(pg, page):

@@ -3,9 +3,12 @@
 // administrators see a dot on the Settings button and a page in Settings,
 // with the release notes and the command to update, until the server is
 // updated. A card tells about each release once on every device.
+//
+// A server installed as a Linux service can also update itself: from a
+// button here, or at night if an administrator turned that on (r.self).
 
-import { fullDate, h, icon, openSheet, tile, toast } from '../ui.js';
-import { get } from '../api.js';
+import { fullDate, h, icon, openSheet, showError, tile, toast, toggleSwitch } from '../ui.js';
+import { get, post, put } from '../api.js';
 import { state } from '../state.js';
 import { t } from '../i18n.js';
 import * as motion from '../motion.js';
@@ -38,6 +41,9 @@ function setUpdate(u) {
   document.dispatchEvent(new CustomEvent('updatestatus'));
 }
 
+// wentBack: this version was installed, did not start, and was taken away.
+const wentBack = (self, version) => self.result.status === 'rolledback' && self.result.version === version;
+
 // checkForUpdate runs when the app opens and when it comes back to the
 // foreground (at most once a minute, or every time while an update waits, so
 // that the dot goes away as soon as the server is updated), and every 5
@@ -48,8 +54,12 @@ export async function checkForUpdate({ force = false } = {}) {
   lastCheck = Date.now();
   let r;
   try { r = await get('/api/admin/update'); } catch (e) { return; }
+  state.selfUpdate = r.self || null;
   setUpdate(r.available ? r.update : null);
-  if (state.update && !told(state.update.latest)) showCard(state.update);
+  if (!state.update || told(state.update.latest)) return;
+  // Installed tonight by itself: nothing to do.
+  if (r.self && r.self.auto && !wentBack(r.self, state.update.latest)) return;
+  showCard(state.update);
 }
 
 setInterval(() => { if (document.visibilityState === 'visible') checkForUpdate(); }, WHILE_OPEN);
@@ -137,9 +147,85 @@ function commandBox(label, cmd) {
     h('div', { class: 'command-box' }, h('code', { text: cmd }), copyBtn));
 }
 
+// ---- updating from the app ----
+
+// followUpdate covers the app until the server runs another version, or the
+// installer says that it could not. before: when the last update ended.
+function followUpdate(u, before) {
+  const text = h('div', { class: 'text-muted text-[0.9375rem]', text: t('The server downloads the new version and restarts. It usually takes less than a minute.') });
+  const title = h('div', { class: 'text-[1.125rem] font-semibold', text: t('Updating to {0}…', u.latest) });
+  const spinner = h('div', { class: 'restore-spinner', 'aria-hidden': 'true' });
+  const cardEl = h('div', { class: 'restore-card' }, spinner, title, text);
+  const box = h('div', { class: 'restore-overlay update-overlay', role: 'status' }, cardEl);
+  document.body.append(box);
+  motion.swapIn([cardEl], 0);
+  const stop = (heading, message) => {
+    spinner.remove();
+    title.textContent = heading;
+    text.textContent = message;
+    cardEl.append(h('button', { class: 'btn btn-primary w-full mt-4', type: 'button', text: t('Close'), onclick: () => { box.remove(); checkForUpdate({ force: true }); } }));
+  };
+  const started = Date.now();
+  const poll = async () => {
+    let r = null;
+    try { r = await get('/api/admin/update'); } catch { /* restarting */ }
+    const waited = Date.now() - started;
+    if (r && r.self) {
+      const { result, requested } = r.self;
+      const ended = result.at !== before && result.status !== 'running';
+      if (r.update.current === u.latest || (ended && result.status === 'ok')) { location.reload(); return; }
+      if (ended && result.status === 'rolledback') { stop(t('Update not installed'), t('The new version did not start: the previous one is running again, with your data as it was.')); return; }
+      if (ended) {
+        stop(t('Update not installed'), result.step === 'download'
+          ? t('The new version could not be downloaded. Nothing has changed: try again later.')
+          : t('Something went wrong before installing. Nothing has changed: the server\'s log tells why (journalctl -u ebi-furai-update).'));
+        return;
+      }
+      if (requested && waited > 30000) { stop(t('Update not installed'), t('The updater on the server is not answering. Check it with: systemctl status ebi-furai-update.path')); return; }
+    }
+    if (waited > 120000) text.textContent = t('It is taking longer than usual. A large database can need several minutes: leave the server on.');
+    setTimeout(poll, 2000);
+  };
+  setTimeout(poll, 1500);
+}
+
+function installControls(u, self) {
+  const btn = h('button', { class: 'btn btn-primary w-full', type: 'button' }, icon('o-arrow-down-tray', 'w-5 h-5'), t('Update now'));
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      await post('/api/admin/update/install');
+      followUpdate(u, self.result.at);
+    } catch (e) { showError(e); }
+    btn.disabled = false;
+  });
+  return h('div', { class: 'flex flex-col gap-3' },
+    wentBack(self, u.latest) ? h('p', { class: 'text-[0.9375rem] px-1 text-danger update-failed', text: t('This version was installed but did not start, so the previous one was put back. The server\'s log tells why (journalctl -u ebi-furai).') }) : null,
+    btn,
+    h('p', { class: 'text-[0.875rem] text-muted px-1', text: t('The app stops for a few seconds. If the new version does not start, the previous one comes back with your data.') }),
+    h('p', { class: 'text-[0.875rem] text-muted px-1', text: self.auto
+      ? t('Automatic updates are on: new versions are installed at night.')
+      : t('To have new versions installed at night: Settings › Administration › Updates.') }));
+}
+
+// autoUpdateControls: the page Updates in Administration.
+export function autoUpdateControls() {
+  const sw = toggleSwitch(state.selfUpdate.auto);
+  sw.addEventListener('change', async () => {
+    try {
+      state.selfUpdate.auto = (await put('/api/admin/update/auto', { enabled: sw.checked })).auto;
+    } catch (e) { sw.setChecked(!sw.checked); showError(e); }
+  });
+  return h('div', { class: 'flex flex-col gap-3' },
+    h('div', { class: 'group px-4' },
+      h('div', { class: 'switch-row' }, h('span', { class: 'text-[1rem]', text: t('Update automatically') }), sw)),
+    h('div', { class: 'text-[0.8125rem] text-muted px-1', text: t('New versions are installed between 3 and 5 at night, and the app stops for a few seconds. If a version does not start, the previous one comes back with your data and that version is not tried again.') }));
+}
+
 // updateDetails: what is new and how to update, for the window and for the
 // page in Settings.
 export function updateDetails(u) {
+  const self = state.selfUpdate;
   const how = [];
   if (u.install === 'docker' || !u.install) how.push(commandBox(u.install ? '' : t('With Docker, in the folder of compose.yaml:'), COMMANDS.docker));
   if (u.install === 'service' || !u.install) how.push(commandBox(u.install ? '' : t('As a Linux service:'), COMMANDS.service));
@@ -150,12 +236,15 @@ export function updateDetails(u) {
       h('div', { class: 'text-[1.25rem] font-semibold pt-3', text: t('Ebi Furai {0}', u.latest) }),
       h('div', { class: 'text-[0.875rem] text-muted', text: published ? t('Released {0}. You have {1}.', published, u.current) : t('You have {0}.', u.current) })),
     h('div', { class: 'group px-4 py-3' }, renderNotes(u.notes)),
-    h('div', { class: 'group-label', text: t('How to update') }),
-    h('p', { class: 'text-[0.9375rem] text-muted px-1', text: u.install === 'docker'
-      ? t('On the server, in the folder of compose.yaml:')
-      : u.install === 'service' ? t('On the server:') : t('On the server, depending on how you installed it:') }),
-    ...how,
-    h('p', { class: 'text-[0.875rem] text-muted px-1', text: t('The app restarts in a few seconds, and devices get the new version the next time they open it.') }),
+    ...(self ? [installControls(u, self)] : [
+      h('div', { class: 'group-label', text: t('How to update') }),
+      h('p', { class: 'text-[0.9375rem] text-muted px-1', text: u.install === 'docker'
+        ? t('On the server, in the folder of compose.yaml:')
+        : u.install === 'service' ? t('On the server:') : t('On the server, depending on how you installed it:') }),
+      ...how,
+      h('p', { class: 'text-[0.875rem] text-muted px-1', text: t('The app restarts in a few seconds, and devices get the new version the next time they open it.') }),
+      u.install === 'service' ? h('p', { class: 'text-[0.875rem] text-muted px-1', text: t('Run it one last time: from then on, updates can be installed from here.') }) : null,
+    ]),
     u.url ? h('a', { class: 'btn btn-plain w-full', href: u.url, target: '_blank', rel: 'noopener noreferrer' },
       icon('o-arrow-top-right-on-square', 'w-5 h-5'), t('Release on GitHub')) : null);
 }
@@ -176,6 +265,7 @@ export async function openFromNotification() {
   if (!state.me || !state.me.user.is_admin) return;
   let r;
   try { r = await get('/api/admin/update'); } catch (e) { return; }
+  state.selfUpdate = r.self || null;
   if (r.available && r.update) {
     setUpdate(r.update);
     setTold(r.update.latest);

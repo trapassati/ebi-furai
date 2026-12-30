@@ -6,7 +6,7 @@ open an issue first so we can agree on the approach.
 ## Layout
 
 ```
-cmd/ebi-furai/       main, healthcheck, backup, reset-2fa
+cmd/ebi-furai/       main, version, healthcheck, backup, reset-2fa
 internal/adblock/    ad filter (EasyList)
 internal/api/        router, JSON handlers, image proxy, static files
 internal/auth/       argon2id, tokens, rate limit, two-step verification
@@ -21,9 +21,11 @@ internal/i18n/       server messages in Italian
 internal/netsafe/    HTTP client with SSRF protection
 internal/push/       Web Push (RFC 8291/8292) and badge
 internal/store/      queries
+internal/update/     new versions: the check, and updates from the app
 web/                 the web app, embedded in the binary
 tests/e2e/           interface tests (Playwright)
-packaging/           systemd unit
+tests/service/       installer and updates on a real systemd (only on a throwaway machine)
+packaging/           systemd units
 scripts/             build helpers and the installer
 site/                the project website (GitHub Pages)
 ```

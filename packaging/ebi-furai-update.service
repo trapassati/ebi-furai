@@ -1,0 +1,14 @@
+# Installs the latest release of Ebi Furai: started by ebi-furai-update.path.
+# Its log: journalctl -u ebi-furai-update
+[Unit]
+Description=Update of Ebi Furai
+Documentation=https://github.com/trapassati/ebi-furai
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/local/lib/ebi-furai/install.sh --from-app
+TimeoutStartSec=30min
+PrivateTmp=yes
+ProtectHome=yes

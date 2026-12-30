@@ -111,7 +111,7 @@ The script downloads the latest release, checks its checksum and installs:
 | Data (database, backups) | `/var/lib/ebi-furai` |
 | Service | `ebi-furai.service` (`systemctl status ebi-furai`) |
 
-Run the same command again to update. The binaries are also on the
+Later versions can be installed [from the app](#updating), or by running the same command again. The binaries are also on the
 [releases page](https://github.com/trapassati/ebi-furai/releases), with a systemd unit in each archive.
 
 ## Reach it from your phone: HTTPS
@@ -285,12 +285,30 @@ With the service: `sudo systemctl stop ebi-furai`, `gunzip -c BACKUP.db.gz | sud
 ## Updating
 
 - Docker: `docker compose pull && docker compose up -d`
-- Service: run the install command again.
+- Service: **Update now** in the app, or run the install command again.
 
 Installed apps pick up the new version the next time they are opened. When a new release is out, administrators
 see it when they open the app, with what changed and the command for their installation; a dot stays on the
 Settings button until the server is updated. They also get a notification on the devices where notifications are
 on. `UPDATE_CHECK=false` turns this off: then the server never contacts GitHub.
+
+### Updates from the app (Linux service)
+
+Where Ebi Furai runs as a Linux service, administrators can install a new version with a button, or turn on
+**Settings → Administration → Updates → Update automatically**: new versions are then installed between 3 and 5 at
+night. It is off until you turn it on. If the service was installed before 1.25.0, run the install command once more
+to get this.
+
+The new version is downloaded and its checksum checked; then the server stops for a few seconds, the program and the
+database are set aside, and the new version starts. If it does not answer, the previous program and database are put
+back, and that version is not tried again at night. `journalctl -u ebi-furai-update` tells what happened.
+
+The server itself still has no rights over its program: it only leaves an empty file, and a separate systemd unit
+(`ebi-furai-update.path`) then runs the installer, which always takes the latest release from this repository. The
+checksum protects from damaged downloads, but it is published next to the program: it is not a signature. To rule out
+updates from the app altogether: `sudo systemctl disable --now ebi-furai-update.path`.
+
+With Docker the app cannot replace its own container: use the command above.
 
 ## Locked out?
 

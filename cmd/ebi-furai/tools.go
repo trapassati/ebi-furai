@@ -15,18 +15,22 @@ import (
 	"github.com/trapassati/ebi-furai/internal/store"
 )
 
-// healthcheck is used by the Docker HEALTHCHECK (the image has no curl).
+// healthcheck is used by the Docker HEALTHCHECK (the image has no curl) and
+// by scripts/install.sh, to know whether an update works.
 func healthcheck() error {
 	cfg, err := config.Load()
 	if err != nil {
 		return err
 	}
-	_, port, err := net.SplitHostPort(cfg.ListenAddr)
+	host, port, err := net.SplitHostPort(cfg.ListenAddr)
 	if err != nil {
 		return err
 	}
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
 	c := &http.Client{Timeout: 3 * time.Second}
-	resp, err := c.Get("http://127.0.0.1:" + port + "/healthz")
+	resp, err := c.Get("http://" + net.JoinHostPort(host, port) + "/healthz")
 	if err != nil {
 		return err
 	}

@@ -25,6 +25,8 @@ var it = map[string]string{
 	"too many app passwords: remove one you no longer use":                      "troppe password per le app: eliminane una che non usi più",
 	"give it a name, for example the app it is for":                             "dalle un nome, per esempio l'app a cui serve",
 	"Content-Type must be application/json":                                     "Content-Type deve essere application/json",
+	"this server cannot be updated from the app":                                "questo server non si può aggiornare dall'app",
+	"there is no new version to install":                                        "non c'è una nuova versione da installare",
 	"a restore is already in progress":                                          "è già in corso un ripristino",
 	"the file is not an Ebi Furai database":                                     "il file non è un database di Ebi Furai",
 	"the database in the file is damaged":                                       "il database nel file è danneggiato",

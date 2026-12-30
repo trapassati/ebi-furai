@@ -10,6 +10,8 @@ User=ebi-furai
 Group=ebi-furai
 EnvironmentFile=-/etc/ebi-furai/ebi-furai.env
 Environment=DATA_DIR=/var/lib/ebi-furai LISTEN_ADDR=:9099
+# How the app asks for an update and learns how it went (ebi-furai-update.path).
+Environment=EBI_FURAI_INSTALL=service UPDATE_REQUEST=/run/ebi-furai/update-request UPDATE_RESULT=/var/lib/ebi-furai-update/result.json
 ExecStart=/usr/local/bin/ebi-furai serve
 Restart=on-failure
 RestartSec=5
@@ -17,6 +19,8 @@ RestartSec=5
 # Hardening: the server only needs its data folder and the network.
 StateDirectory=ebi-furai
 StateDirectoryMode=0700
+RuntimeDirectory=ebi-furai
+RuntimeDirectoryMode=0700
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
