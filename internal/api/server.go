@@ -60,6 +60,7 @@ type Server struct {
 	tickets    ticketStore     // logins waiting for the two-step code
 	apiTouched apiTouch        // when app passwords were last marked as used
 	updates    *update.Checker // nil when UPDATE_CHECK=false
+	selfUpdate *update.Self    // nil when the app cannot update this server
 	websub     *websub.Manager // nil with PUBLIC_URL=off
 }
 
@@ -193,6 +194,8 @@ func (s *Server) Routes() http.Handler {
 				r.Get("/websub", s.handleWebSubStatus)
 				r.Post("/websub/retry", s.handleWebSubRetry)
 				r.Get("/update", s.handleUpdate)
+				r.Post("/update/install", s.handleInstallUpdate)
+				r.Put("/update/auto", s.handleSetAutoUpdate)
 				r.Get("/storage", s.handleStorage)
 				r.Put("/storage", s.handleSetRetention)
 				r.Get("/backups", s.handleListBackups)

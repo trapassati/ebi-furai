@@ -15,7 +15,7 @@ import { canInstall, showInstallHint } from '../install.js';
 import { openAbout } from './about.js';
 import { openApps } from './apps.js';
 import { openSaveHelp } from './saved.js';
-import { updateDetails } from './update.js';
+import { autoUpdateControls, updateDetails } from './update.js';
 import { failingCount, openFeedHealth } from './health.js';
 import { openFilters } from './filters.js';
 import { openSessions } from './security.js';
@@ -74,6 +74,8 @@ export function openSettings(ctx) {
     { id: 'backup', label: t('Data and backups'), icon: 'o-circle-stack', tone: 'mint', body: () => [backupControls()] },
     { id: 'ads', label: t('Ad filter'), icon: 'o-no-symbol', tone: 'sunset', body: () => [adControls(true)] },
     { id: 'websub', label: t('Real time'), icon: 'o-bolt', tone: 'sunset', body: () => [websubControls()] },
+    // Only where the server can update itself.
+    ...(state.selfUpdate ? [{ id: 'updates', label: t('Updates'), icon: 'o-sparkles', tone: 'aurora', body: () => [autoUpdateControls()] }] : []),
   ] : [];
   const childRows = (list) => h('div', { class: 'group' }, ...list.map((c) => pageRow(c, () => go(c.id))));
   const pages = [

@@ -1,0 +1,13 @@
+# Starts ebi-furai-update.service when the app asks for an update. The app
+# has no rights of its own over the program: it can only leave this file,
+# which is never read. To turn updates from the app off for good:
+#   systemctl disable --now ebi-furai-update.path
+[Unit]
+Description=Updates of Ebi Furai asked from the app
+Documentation=https://github.com/trapassati/ebi-furai
+
+[Path]
+PathExists=/run/ebi-furai/update-request
+
+[Install]
+WantedBy=multi-user.target

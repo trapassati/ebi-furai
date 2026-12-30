@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -48,6 +49,8 @@ func main() {
 		if errors.Is(err, errRestart) {
 			err = restartSelf()
 		}
+	case "version": // read by scripts/install.sh
+		fmt.Println(strings.TrimPrefix(version, "v"))
 	case "healthcheck":
 		err = healthcheck()
 	case "backup":
@@ -55,7 +58,7 @@ func main() {
 	case "reset-2fa":
 		err = reset2FA(os.Args[2:])
 	default:
-		err = errors.New("unknown command: use serve, healthcheck, backup [file] or reset-2fa <user>")
+		err = errors.New("unknown command: use serve, version, healthcheck, backup [file] or reset-2fa <user>")
 	}
 	if err != nil {
 		slog.Error("fatal", "err", err)
@@ -156,8 +159,12 @@ func run() error {
 	}
 	if cfg.UpdateCheck {
 		uc := update.New(version, cfg.UpdateCheckURL)
+		self := update.NewSelf(uc, func() bool { v, _ := st.Setting(update.SettingAuto); return v == "1" }, cfg.Location)
 		if pushSvc != nil {
 			uc.OnAvailable = func(found update.Status) {
+				if self.WillInstall(found.Latest) {
+					return // tonight, by itself
+				}
 				nctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 				defer cancel()
 				if _, err := pushSvc.NotifyUpdate(nctx, found.Latest); err != nil {
@@ -165,8 +172,9 @@ func run() error {
 				}
 			}
 		}
-		apiSrv.SetUpdates(uc)
+		apiSrv.SetUpdates(uc, self)
 		bg.Go(func() { uc.Run(ctx) })
+		bg.Go(func() { self.Run(ctx) })
 	}
 	if cfg.Backups {
 		bk := backup.NewManager(st.DB, cfg.BackupDir, cfg.BackupDaily, cfg.BackupWeekly, cfg.Location)

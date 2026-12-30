@@ -44,7 +44,8 @@ jobs:
           mkdir -p "$out"
           go build -trimpath -ldflags="-s -w -X main.version=${TAG#v}" -o "$out/ebi-furai" ./cmd/ebi-furai
           GOOS= GOARCH= sh scripts/collect-licenses.sh "$out/licenses"
-          cp LICENSE NOTICE README.md CHANGELOG.md .env.example packaging/ebi-furai.service "$out/"
+          cp LICENSE NOTICE README.md CHANGELOG.md .env.example packaging/ebi-furai.service \
+            packaging/ebi-furai-update.service packaging/ebi-furai-update.path scripts/install.sh "$out/"
           tar -C "$out" -czf "$out.tar.gz" .
       - uses: actions/upload-artifact@v7
         with:

@@ -57,6 +57,26 @@ jobs:
           go mod tidy
           tests/e2e/run.sh
 
+  service:
+    name: Linux service
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Installer
+        run: shellcheck scripts/install.sh
+      - name: Build two versions
+        run: |
+          sh scripts/fetch-gsap.sh
+          go mod tidy
+          for v in 1.1.0 1.2.0; do
+            CGO_ENABLED=0 go build -ldflags="-X main.version=$v" -o "/tmp/ebi-furai-$v" ./cmd/ebi-furai
+          done
+      - name: Install, update, go back
+        run: sudo I_KNOW=1 tests/service/run.sh /tmp/ebi-furai-1.1.0 /tmp/ebi-furai-1.2.0
+
   docker:
     name: Docker image
     runs-on: ubuntu-latest
