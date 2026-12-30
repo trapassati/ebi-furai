@@ -37,6 +37,10 @@ func HashPassword(password string) (string, error) {
 		argon2.Version, argonMemory, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
 
+// verifySlots limits the checks done at once: each takes 64 MB, and many
+// sign-ins sent together must not exhaust the server's memory.
+var verifySlots = make(chan struct{}, 4)
+
 // VerifyPassword checks a password against a PHC-formatted argon2id hash.
 func VerifyPassword(password, encoded string) (bool, error) {
 	parts := strings.Split(encoded, "$")
@@ -62,6 +66,8 @@ func VerifyPassword(password, encoded string) (bool, error) {
 	if err != nil {
 		return false, errBadHash
 	}
+	verifySlots <- struct{}{}
+	defer func() { <-verifySlots }()
 	got := argon2.IDKey([]byte(password), salt, t, mem, p, uint32(len(want)))
 	return subtle.ConstantTimeCompare(got, want) == 1, nil
 }

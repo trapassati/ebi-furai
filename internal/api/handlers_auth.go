@@ -83,14 +83,18 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.Username = strings.TrimSpace(req.Username)
-	ip := s.clientIP(r)
-	if !s.limiter.Allowed(ip, req.Username) {
-		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
-		return
-	}
 	user, hash, err := s.store.UserForLogin(req.Username)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		serverError(w, err)
+		return
+	}
+	var uid int64
+	known := ""
+	if user != nil {
+		uid, known = user.ID, user.Username
+	}
+	attempt := s.try(w, s.signInLimits(r, uid, req.Username)...)
+	if attempt == nil {
 		return
 	}
 	ok := false
@@ -100,11 +104,11 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		auth.BurnTime(req.Password)
 	}
 	if !ok || user.Disabled {
-		s.limiter.Fail(ip, req.Username)
+		s.logFailure(r, "password", known)
 		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
-	s.limiter.Success(ip)
+	attempt.Release()
 
 	// With two-step verification the password alone does not open a
 	// session: a short-lived ticket waits for the code (handleLoginTOTP).
@@ -129,10 +133,13 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user *stor
 		return
 	}
 	s.setCookie(w, r, token)
+	s.rememberDevice(w, r, user.ID)
 	writeJSON(w, http.StatusOK, s.me(&store.Session{User: user, CSRF: csrf}))
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
+	// Devices signed in before known devices existed become known here.
+	s.rememberDevice(w, r, userID(r))
 	writeJSON(w, http.StatusOK, s.me(sessionFrom(r)))
 }
 

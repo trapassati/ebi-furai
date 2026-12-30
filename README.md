@@ -66,7 +66,9 @@ The interface is in **English and Italian**, chosen from the device's language.
   passwords you can revoke one by one.
 - **Several users**, each with their own feeds; two-step verification (TOTP) with recovery codes;
   connected devices you can sign out.
-- **Safe by default**: argon2id passwords, CSRF tokens, rate-limited sign-in, sanitized HTML, a strict
+- **Protected sign-in**: whoever tries passwords is stopped after a few attempts, for the day if they insist,
+  while the devices you already use keep working. Failed attempts are in the server log, with the address.
+- **Safe by default**: argon2id passwords, CSRF tokens, sanitized HTML, a strict
   Content-Security-Policy, SSRF protection for every outgoing request, images proxied through the server.
 - **Automatic backups** of the database, daily, downloadable and restorable from the app, with copies on a WebDAV
   server (Nextcloud, a NAS…) if you like. How long articles are kept is chosen in the app too, where the size of
