@@ -12,25 +12,26 @@ import (
 )
 
 // checkPassword asks the current password again before a sensitive change
-// (rate limited like the login, so a stolen session cannot guess it). It
-// writes the error response itself and returns false on failure.
+// (rate limited like the login, so a stolen session cannot guess it, but
+// apart from it: strangers cannot use up the attempts). It writes the error
+// response itself and returns false on failure.
 func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, password string) bool {
 	uid := userID(r)
-	ip, key := s.clientIP(r), "#password:"+strconv.FormatInt(uid, 10)
-	if !s.limiter.Allowed(ip, key) {
-		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
-		return false
-	}
 	hash, err := s.store.PasswordHash(uid)
 	if err != nil {
 		storeError(w, err)
 		return false
 	}
+	attempt := s.try(w, auth.Limit{Key: "password:" + strconv.FormatInt(uid, 10), Max: 10})
+	if attempt == nil {
+		return false
+	}
 	if ok, _ := auth.VerifyPassword(password, hash); !ok {
-		s.limiter.Fail(ip, key)
+		s.logFailure(r, "password again", sessionFrom(r).User.Username)
 		writeError(w, http.StatusBadRequest, "the current password is not correct")
 		return false
 	}
+	attempt.Release()
 	return true
 }
 
@@ -126,25 +127,24 @@ func (s *Server) handleLoginTOTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "sign-in expired: enter the password again", "restart": true})
 		return
 	}
-	ip, key := s.clientIP(r), "#totp:"+strconv.FormatInt(uid, 10)
-	if !s.limiter.Allowed(ip, key) {
-		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
+	attempt := s.try(w, s.signInLimits(r, uid, "#totp:"+strconv.FormatInt(uid, 10))...)
+	if attempt == nil {
 		return
 	}
-	ok, _ = s.verifyCode(uid, req.Code)
-	if !ok {
-		s.limiter.Fail(ip, key)
-		s.tickets.fail(req.Ticket)
-		writeError(w, http.StatusBadRequest, "invalid code")
-		return
-	}
-	s.tickets.done(req.Ticket)
-	s.limiter.Success(ip)
 	user, err := s.store.UserByID(uid)
 	if err != nil || user.Disabled {
 		writeError(w, http.StatusBadRequest, "invalid credentials")
 		return
 	}
+	ok, _ = s.verifyCode(uid, req.Code)
+	if !ok {
+		s.logFailure(r, "two-step code", user.Username)
+		s.tickets.fail(req.Ticket)
+		writeError(w, http.StatusBadRequest, "invalid code")
+		return
+	}
+	s.tickets.done(req.Ticket)
+	attempt.Release()
 	s.startSession(w, r, user)
 }
 
@@ -184,11 +184,6 @@ func (s *Server) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	uid := userID(r)
-	ip, key := s.clientIP(r), "#totp:"+strconv.FormatInt(uid, 10)
-	if !s.limiter.Allowed(ip, key) {
-		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
-		return
-	}
 	st, err := s.store.TOTP(uid)
 	if err != nil {
 		serverError(w, err)
@@ -198,12 +193,16 @@ func (s *Server) handleTOTPEnable(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "start the setup again")
 		return
 	}
+	attempt := s.try(w, auth.Limit{Key: "totp-setup:" + strconv.FormatInt(uid, 10), Max: 10})
+	if attempt == nil {
+		return
+	}
 	step, ok := auth.VerifyTOTP(st.Secret, req.Code, time.Now())
 	if !ok {
-		s.limiter.Fail(ip, key)
 		writeError(w, http.StatusBadRequest, "invalid code: check the phone's clock and try again")
 		return
 	}
+	attempt.Release()
 	codes := auth.NewRecoveryCodes(10)
 	if err := s.store.EnableTOTP(uid, step, codes); err != nil {
 		storeError(w, err)

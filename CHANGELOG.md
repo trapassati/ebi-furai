@@ -2,6 +2,18 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.26.0
+
+- **Stronger protection against password guessing**. Attempts were already limited, but many requests sent at the
+  same moment got past the limit. Now they are counted one by one, and an address that insists is kept out for the
+  whole day (50 failures) instead of 15 minutes.
+- **Nobody can lock you out**: the devices you already use have a count of their own, so whoever tries passwords from
+  elsewhere cannot block your sign-in. Before, 20 wrong passwords on your username did.
+- Reeder and other apps with an old password no longer use up the attempts of the sign-in.
+- Failed attempts are written in the server log, with the address they come from.
+
+Nothing to set up. Behind Cloudflare Tunnel, `TRUST_CF_HEADER=true` is still what tells one address from another.
+
 ## 1.25.0
 
 - **Update from the app, without Docker**: where Ebi Furai runs as a Linux service, administrators install a new

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/trapassati/ebi-furai/internal/auth"
 	"github.com/trapassati/ebi-furai/internal/content"
 	"github.com/trapassati/ebi-furai/internal/dedup"
 	"github.com/trapassati/ebi-furai/internal/netsafe"
@@ -147,13 +148,12 @@ func (s *Server) handleSaveWithKey(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "an app password is needed, as \"Authorization: Bearer <app password>\"")
 		return
 	}
-	if !s.limiter.Allowed(ip, "save:"+ip) {
-		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
-		return
-	}
 	uid, pid, err := s.store.AppPasswordUser(appPasswordHash(secret))
 	if errors.Is(err, store.ErrNotFound) {
-		s.limiter.Fail(ip, "save:"+ip)
+		if s.try(w, auth.ByIP("app", ip)) == nil { // see grClientLogin
+			return
+		}
+		s.logFailure(r, "app password", "")
 		writeError(w, http.StatusUnauthorized, "wrong app password")
 		return
 	}
@@ -161,7 +161,6 @@ func (s *Server) handleSaveWithKey(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	s.limiter.Success(ip)
 	s.store.TouchAppPassword(pid, ip)
 
 	var raw string

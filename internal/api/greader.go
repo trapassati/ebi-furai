@@ -136,13 +136,16 @@ func (s *Server) grClientLogin(w http.ResponseWriter, r *http.Request) {
 	user := strings.TrimSpace(r.Form.Get("Email"))
 	pass := r.Form.Get("Passwd")
 	ip := s.clientIP(r)
-	if !s.limiter.Allowed(ip, user) {
-		grText(w, http.StatusTooManyRequests, "Error=TooManyAttempts\n")
-		return
-	}
 	uid, pid, err := s.store.AppPasswordLogin(user, appPasswordHash(pass))
 	if errors.Is(err, store.ErrNotFound) {
-		s.limiter.Fail(ip, user)
+		// App passwords cannot be guessed (100 bits), so the right one always
+		// works; the limit, apart from the sign-in's, only stops the noise.
+		if a, wait := s.limiter.Try(auth.ByIP("app", ip)); a == nil {
+			setRetryAfter(w, wait)
+			grText(w, http.StatusTooManyRequests, "Error=TooManyAttempts\n")
+			return
+		}
+		s.logFailure(r, "app password", "")
 		grText(w, http.StatusUnauthorized, "Error=BadAuthentication\n")
 		return
 	}
@@ -151,7 +154,6 @@ func (s *Server) grClientLogin(w http.ResponseWriter, r *http.Request) {
 		grText(w, http.StatusInternalServerError, "Error=Unknown\n")
 		return
 	}
-	s.limiter.Success(ip)
 	token := strconv.FormatInt(uid, 10) + "/" + auth.RandomToken(32)
 	if err := s.store.CreateAPIToken(auth.HashToken(token), pid); err != nil {
 		slog.Error("api token", "err", err)

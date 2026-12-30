@@ -45,23 +45,23 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	ip := s.clientIP(r)
-	if !s.limiter.Allowed(ip, "setup") {
-		writeError(w, http.StatusTooManyRequests, "too many attempts, try again in a few minutes")
-		return
-	}
 	s.setup.mu.Lock()
 	defer s.setup.mu.Unlock()
 	if s.setup.code == "" {
 		writeError(w, http.StatusConflict, "the administrator already exists: sign in")
 		return
 	}
+	attempt := s.try(w, auth.ByIP("web", s.clientIP(r)), auth.Limit{Key: "setup", Max: 20})
+	if attempt == nil {
+		return
+	}
 	code := strings.ToUpper(strings.NewReplacer(" ", "", "-", "").Replace(strings.TrimSpace(req.Code)))
 	if subtle.ConstantTimeCompare([]byte(code), []byte(s.setup.code)) != 1 {
-		s.limiter.Fail(ip, "setup")
+		s.logFailure(r, "setup code", "")
 		writeError(w, http.StatusForbidden, "wrong setup code: you find it in the server log")
 		return
 	}
+	attempt.Release()
 	name := strings.TrimSpace(req.Username)
 	if !validUsername(name) {
 		writeError(w, http.StatusBadRequest, "invalid username (2-64 characters: letters, digits, . _ - @)")
@@ -92,6 +92,5 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setup.code = ""
-	s.limiter.Success(ip)
 	s.startSession(w, r, user)
 }

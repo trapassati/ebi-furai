@@ -46,7 +46,9 @@ type Server struct {
 	store   *store.Store
 	fetcher *feeds.Fetcher
 	limiter *auth.LoginLimiter
-	setup   setupState
+	// signs the cookies of the known devices, see signin.go
+	deviceKey func() ([]byte, error)
+	setup     setupState
 
 	restart    func()     // restarts the server (set by main)
 	restoring  sync.Mutex // one restore at a time
@@ -67,7 +69,8 @@ type Server struct {
 func New(cfg *config.Config, st *store.Store, f *feeds.Fetcher, images *content.ImageSigner, static *Static, ps *push.Service,
 	ads *adblock.Manager, adOn *atomic.Bool) *Server {
 	return &Server{cfg: cfg, store: st, fetcher: f, limiter: auth.NewLoginLimiter(), images: images, static: static, push: ps,
-		ads: ads, adOn: adOn}
+		ads: ads, adOn: adOn,
+		deviceKey: sync.OnceValues(func() ([]byte, error) { return st.SecretKey("device_key") })}
 }
 
 type ctxKey int

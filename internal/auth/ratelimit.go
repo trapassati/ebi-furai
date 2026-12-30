@@ -1,74 +1,143 @@
 package auth
 
 import (
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
 )
 
-// LoginLimiter counts failed login attempts per key (IP and username) in a
-// sliding window. It lives in memory: the app runs as a single container.
+const (
+	limitWindow = 15 * time.Minute
+	limitDay    = 24 * time.Hour
+)
+
+// Limit is one counter an attempt is held to: at most Max failures in 15
+// minutes and, if Daily is not zero, at most Daily in 24 hours.
+type Limit struct {
+	Key   string
+	Max   int
+	Daily int
+}
+
+// ByIP limits the attempts of one address. IPv6 addresses count as their
+// /64, which is what a single customer gets. An address on the internet that
+// insists is kept out for the day; not a private one, which may be a proxy
+// everybody comes through.
+func ByIP(scope, ip string) Limit {
+	l := Limit{Key: scope + "-ip:" + ip, Max: 10}
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return l
+	}
+	a = a.Unmap().WithZone("")
+	l.Key = scope + "-ip:" + a.String()
+	if a.Is6() {
+		if p, err := a.Prefix(64); err == nil {
+			l.Key = scope + "-ip:" + p.String()
+		}
+	}
+	if a.IsGlobalUnicast() && !a.IsPrivate() {
+		l.Daily = 50
+	}
+	return l
+}
+
+// ByUser limits the attempts on one account, from any address.
+func ByUser(name string) Limit {
+	name = strings.ToLower(name)
+	if len(name) > 64 { // longer than any username
+		name = name[:64]
+	}
+	return Limit{Key: "user:" + name, Max: 20}
+}
+
+// LoginLimiter counts failed attempts in a sliding window. It lives in
+// memory: the app runs as a single process.
 type LoginLimiter struct {
-	mu      sync.Mutex
-	window  time.Duration
-	maxIP   int
-	maxUser int
-	hits    map[string][]time.Time
+	mu   sync.Mutex
+	now  func() time.Time
+	hits map[string][]time.Time
 }
 
 func NewLoginLimiter() *LoginLimiter {
-	l := &LoginLimiter{
-		window:  15 * time.Minute,
-		maxIP:   10,
-		maxUser: 20,
-		hits:    map[string][]time.Time{},
-	}
+	l := &LoginLimiter{now: time.Now, hits: map[string][]time.Time{}}
 	go l.janitor()
 	return l
 }
 
-func ipKey(ip string) string     { return "ip:" + ip }
-func userKey(user string) string { return "user:" + strings.ToLower(user) }
-
-// Allowed reports whether a new attempt from ip for user may proceed.
-func (l *LoginLimiter) Allowed(ip, user string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := time.Now()
-	return l.count(ipKey(ip), now) < l.maxIP && l.count(userKey(user), now) < l.maxUser
+// Attempt is an attempt under way. It counts as failed from the start, so
+// that many requests sent together cannot all pass before the first failure
+// is recorded; Release takes it back when it was not a failure.
+type Attempt struct {
+	l    *LoginLimiter
+	at   time.Time
+	keys []string
 }
 
-// Fail records a failed attempt.
-func (l *LoginLimiter) Fail(ip, user string) {
+// Try starts an attempt. When one of the limits is reached it returns nil
+// and how long to wait.
+func (l *LoginLimiter) Try(limits ...Limit) (*Attempt, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	now := time.Now()
-	l.hits[ipKey(ip)] = append(l.hits[ipKey(ip)], now)
-	l.hits[userKey(user)] = append(l.hits[userKey(user)], now)
+	now := l.now()
+	var wait time.Duration
+	for _, lim := range limits {
+		list := l.prune(lim.Key, now)
+		if n := len(list) - lim.Max; n >= 0 {
+			wait = max(wait, list[n].Add(limitWindow).Sub(now))
+		}
+		if n := len(list) - lim.Daily; lim.Daily > 0 && n >= 0 {
+			wait = max(wait, list[n].Add(limitDay).Sub(now))
+		}
+	}
+	if wait > 0 {
+		return nil, wait
+	}
+	a := &Attempt{l: l, at: now}
+	for _, lim := range limits {
+		l.hits[lim.Key] = append(l.hits[lim.Key], now)
+		a.keys = append(a.keys, lim.Key)
+	}
+	return a, 0
 }
 
-// Success clears the counters of the IP after a valid login.
-func (l *LoginLimiter) Success(ip string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	delete(l.hits, ipKey(ip))
+// Release takes the attempt back: it succeeded, or could not be judged.
+func (a *Attempt) Release() {
+	a.l.mu.Lock()
+	defer a.l.mu.Unlock()
+	for _, k := range a.keys {
+		list := a.l.hits[k]
+		for i, t := range list {
+			if t.Equal(a.at) {
+				list = append(list[:i:i], list[i+1:]...)
+				break
+			}
+		}
+		if len(list) == 0 {
+			delete(a.l.hits, k)
+		} else {
+			a.l.hits[k] = list
+		}
+	}
+	a.keys = nil
 }
 
-func (l *LoginLimiter) count(key string, now time.Time) int {
+// prune forgets the failures older than a day.
+func (l *LoginLimiter) prune(key string, now time.Time) []time.Time {
 	list := l.hits[key]
 	cut := 0
-	for cut < len(list) && now.Sub(list[cut]) > l.window {
+	for cut < len(list) && now.Sub(list[cut]) >= limitDay {
 		cut++
 	}
 	if cut > 0 {
-		list = list[cut:]
-		if len(list) == 0 {
+		if list = list[cut:]; len(list) == 0 {
 			delete(l.hits, key)
 		} else {
 			l.hits[key] = list
 		}
 	}
-	return len(list)
+	return list
 }
 
 func (l *LoginLimiter) janitor() {
@@ -76,9 +145,9 @@ func (l *LoginLimiter) janitor() {
 	defer t.Stop()
 	for range t.C {
 		l.mu.Lock()
-		now := time.Now()
+		now := l.now()
 		for k := range l.hits {
-			l.count(k, now)
+			l.prune(k, now)
 		}
 		l.mu.Unlock()
 	}
