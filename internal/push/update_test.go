@@ -40,7 +40,7 @@ func TestNotifyUpdate(t *testing.T) {
 		mu.Lock()
 		got[r.URL.Path] = decrypt(t, uaPriv, auth, body)
 		mu.Unlock()
-		if r.Header.Get("Topic") != "update" {
+		if want := map[string]string{"/admin": "update", "/reader": "signin"}[r.URL.Path]; r.Header.Get("Topic") != want {
 			t.Errorf("topic %q", r.Header.Get("Topic"))
 		}
 		w.WriteHeader(http.StatusCreated)
@@ -72,5 +72,15 @@ func TestNotifyUpdate(t *testing.T) {
 	}
 	if n, _ := svc.NotifyUpdate(context.Background(), "9.0.0"); n != 0 {
 		t.Fatal("the same version was notified twice")
+	}
+
+	// A sign-in that may not be theirs is told to that user alone.
+	delete(got, "/admin")
+	if err := svc.NotifySignIn(context.Background(), user.ID, "A new device signed in to your account. If it wasn't you, change the password now."); err != nil {
+		t.Fatal(err)
+	}
+	json.Unmarshal(got["/reader"], &p)
+	if got["/admin"] != nil || p["url"] != "/#/signins" {
+		t.Fatalf("sign-in notification %v", p)
 	}
 }

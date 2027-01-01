@@ -108,7 +108,10 @@ func (s *Store) ListUsers() ([]*User, error) {
 }
 
 func (s *Store) SetPassword(userID int64, hash string) error {
-	return execOne(s.DB, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID)
+	if err := execOne(s.DB, `UPDATE users SET password_hash = ? WHERE id = ?`, hash, userID); err != nil {
+		return err
+	}
+	return s.HandleSignInCodes(userID) // whoever knew the old one no longer matters
 }
 
 func (s *Store) SetDisabled(userID int64, disabled bool) error {

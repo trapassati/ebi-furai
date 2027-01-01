@@ -213,6 +213,20 @@ func (s *Service) NotifyUpdate(ctx context.Context, version string) (int, error)
 	return total, nil
 }
 
+// NotifySignIn tells a user about a sign-in that may not be theirs (text in
+// English), on the devices where notifications are on. It leaves the badge
+// of the app icon alone.
+func (s *Service) NotifySignIn(ctx context.Context, userID int64, text string) error {
+	body, _ := json.Marshal(map[string]string{
+		"title": s.cfg.AppName,
+		"body":  i18n.T(s.store.UserLang(userID), text),
+		"url":   "/#/signins",
+		"tag":   "signin",
+	})
+	_, _, err := s.send(ctx, userID, body, "signin", 72*time.Hour)
+	return err
+}
+
 // Run checks the digest schedules every minute until ctx is cancelled.
 func (s *Service) Run(ctx context.Context) {
 	t := time.NewTicker(time.Minute)

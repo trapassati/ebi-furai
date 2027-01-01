@@ -31,6 +31,7 @@ const SHELL = [
   '/static/js/views/imageviewer.js',
   '/static/js/views/apps.js',
   '/static/js/views/update.js',
+  '/static/js/views/signins.js',
   '/static/js/views/settings.js',
   '/static/js/views/settings/parts.js',
   '/static/js/views/settings/appearance.js',
