@@ -3,12 +3,23 @@
 
 import { locale, t } from '../../i18n.js';
 import { api, del, get, post, put } from '../../api.js';
-import { confirmDialog, formDialog, h, icon, picker, showError, tile, toast } from '../../ui.js';
+import { actionSheet, confirmDialog, formDialog, h, icon, picker, showError, tile, toast } from '../../ui.js';
 import * as offline from '../../offline/index.js';
 import * as motion from '../../motion.js';
 
 const sizeFmt = (n) => (n >= 1048576 ? `${(n / 1048576).toLocaleString(locale, { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const backupDay = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+// A phrase nobody can guess: six groups of four, without the characters
+// that look alike (0/o, 1/l/i).
+function newPhrase() {
+  const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const out = [];
+  while (out.length < 24) {
+    for (const b of crypto.getRandomValues(new Uint8Array(32))) if (b < 248 && out.length < 24) out.push(abc[b % 31]);
+  }
+  return out.join('').match(/.{4}/g).join('-');
+}
 
 export function backupControls() {
   const info = h('div', { class: 'text-[0.8125rem] text-muted px-1' });
@@ -66,7 +77,9 @@ export function backupControls() {
   let davTimer = 0;
   const paintDav = (w) => {
     clearTimeout(davTimer);
-    davNote.textContent = t('Every backup is also copied to a folder of a WebDAV server (Nextcloud, a NAS, Koofr…), where the same days and weeks are kept. The copies hold every account: use a server you trust.');
+    davNote.textContent = w.encrypted
+      ? t('Every backup is also copied, encrypted, to a folder of a WebDAV server, where the same days and weeks are kept.')
+      : t('Every backup is also copied to a folder of a WebDAV server (Nextcloud, a NAS, Koofr…), where the same days and weeks are kept. The copies hold every account: use a server you trust.');
     if (!w.configured) {
       dav.replaceChildren(h('button', { class: 'row-btn px-3 py-2.5 w-full text-left', onclick: () => editDav(w) },
         tile('o-cloud-arrow-up', 'sky', 'sm'),
@@ -93,10 +106,86 @@ export function backupControls() {
         onclick: async () => {
           try { paintDav(await post('/api/admin/backups/webdav/sync')); setTimeout(load, 1500); } catch (e) { showError(e); }
         },
-      }, tile('o-arrow-path', 'indigo', 'sm'), h('span', { class: 'flex-1 text-[1rem]', text: t('Copy now') })));
+      }, tile('o-arrow-path', 'indigo', 'sm'), h('span', { class: 'flex-1 text-[1rem]', text: t('Copy now') })),
+      cryptRow(w));
     // While copying, look again in a moment.
     if (s.syncing) davTimer = setTimeout(load, 2500);
   };
+  // ---- encrypted copies ----
+  const cryptRow = (w) => h('button', { class: 'row-btn px-3 py-2.5 w-full text-left', onclick: () => (w.encrypted ? cryptMenu(w) : encryptDav(w)) },
+    tile('o-lock-closed', w.encrypted ? 'mint' : 'sunset', 'sm'),
+    h('span', { class: 'flex-1 min-w-0' },
+      h('span', { class: 'block text-[1rem]', text: w.encrypted ? t('Encrypted copies') : t('Encrypt the copies…') }),
+      h('span', { class: 'block text-[0.8125rem] text-muted', text: w.encrypted
+        ? t('Only your secret phrase opens them.')
+        : t('Now whoever opens that folder can read them.') })),
+    icon('o-chevron-right', 'w-5 h-5 text-faint'));
+  const encryptDav = async (w) => {
+    const values = await formDialog({
+      title: w.encrypted ? t('Change the phrase') : t('Encrypt the copies'),
+      message: t('Keep this phrase outside the server, for example in your password manager. Without it nobody can open the copies, not even you.'),
+      fields: [
+        { name: 'phrase', label: t('Secret phrase'), value: newPhrase(), copy: true, autofocus: false },
+        { name: 'saved', type: 'switch', label: t('I have saved the phrase') },
+        { name: 'current', type: 'password', label: t('Confirm with your password'), autocomplete: 'current-password' },
+      ],
+      okLabel: w.encrypted ? t('Change') : t('Encrypt'),
+      validate: async (v) => {
+        if (v.phrase.trim().length < 12) return t('The phrase needs at least 12 characters');
+        if (!v.saved) return t('Save the phrase first, then turn on the switch');
+        if (!v.current) return t('Enter the password');
+        await put('/api/admin/backups/webdav/encryption', { phrase: v.phrase.trim(), current: v.current });
+        return null;
+      },
+    });
+    if (!values) return;
+    toast(t('The copies are being encrypted'));
+    load();
+  };
+  // The phrase again, after the password.
+  const showPhrase = async () => {
+    let phrase = '';
+    const ok = await formDialog({
+      title: t('Show the phrase'),
+      fields: [{ name: 'current', type: 'password', label: t('Confirm with your password'), autocomplete: 'current-password' }],
+      okLabel: t('Show'),
+      validate: async (v) => {
+        if (!v.current) return t('Enter the password');
+        ({ phrase } = await post('/api/admin/backups/webdav/encryption/phrase', { current: v.current }));
+        return null;
+      },
+    });
+    if (!ok) return;
+    await formDialog({
+      title: t('Secret phrase'),
+      message: t('Keep it outside the server: without it the copies cannot be opened.'),
+      fields: [{ name: 'phrase', value: phrase, copy: true, readonly: true, autofocus: false }],
+      okLabel: t('Done'),
+    });
+  };
+  const stopCrypt = async () => {
+    const ok = await formDialog({
+      title: t('Stop encrypting the copies?'),
+      message: t('New copies will be readable by whoever opens the folder. Those already there stay encrypted until the rotation removes them: keep the phrase until then.'),
+      fields: [{ name: 'current', type: 'password', label: t('Confirm with your password'), autocomplete: 'current-password' }],
+      okLabel: t('Stop'), destructive: true,
+      validate: async (v) => {
+        if (!v.current) return t('Enter the password');
+        await post('/api/admin/backups/webdav/encryption/stop', { current: v.current });
+        return null;
+      },
+    });
+    if (ok) load();
+  };
+  const cryptMenu = (w) => actionSheet({
+    title: t('Encrypted copies'),
+    message: t('The copies on WebDAV open only with the secret phrase. The backups on this server are not encrypted.'),
+    actions: [
+      { label: t('Show the phrase'), icon: 'o-key', onSelect: showPhrase },
+      { label: t('Change the phrase'), icon: 'o-arrow-path', onSelect: () => encryptDav(w) },
+      { label: t('Stop encrypting'), icon: 'o-no-symbol', destructive: true, onSelect: stopCrypt },
+    ],
+  });
   const editDav = async (w) => {
     const fields = [
       { name: 'url', label: t('Folder address'), value: w.url || '', placeholder: 'https://cloud.example.org/remote.php/dav/files/me/Backup/', inputmode: 'url' },
@@ -143,7 +232,7 @@ export function backupControls() {
     make.disabled = false;
   });
   // Restore from a file saved elsewhere (or from another installation).
-  const fileInput = h('input', { type: 'file', accept: '.gz,.db,application/gzip,application/x-sqlite3', class: 'hidden' });
+  const fileInput = h('input', { type: 'file', accept: '.gz,.db,.age,application/gzip,application/x-sqlite3', class: 'hidden' });
   fileInput.addEventListener('change', () => {
     const file = fileInput.files && fileInput.files[0];
     fileInput.value = '';
@@ -213,18 +302,24 @@ function storageControls() {
 // The server saves the current state first, then restarts: here we wait
 // for it and reload, and everyone signs in again.
 export async function restoreBackup({ name, when, file }) {
+  const sealed = !!file && (await file.slice(0, 18).text()) === 'age-encryption.org';
   const values = await formDialog({
     title: t('Restore the backup?'),
     message: (file ? t('The database will be replaced with the file "{0}".', file.name) : t('The database will be replaced with the backup of {0}.', when))
       + ' ' + t('A copy of how things are now is saved first, so you can go back. Every device, this one too, will have to sign in again.'),
-    fields: [{ name: 'password', type: 'password', label: t('Confirm with your password'), autocomplete: 'current-password' }],
+    fields: [
+      ...(sealed ? [{ name: 'phrase', label: t('Secret phrase of the copies') }] : []),
+      { name: 'password', type: 'password', label: t('Confirm with your password'), autocomplete: 'current-password' },
+    ],
     okLabel: t('Restore'),
     destructive: true,
     validate: async (v) => {
+      if (sealed && !v.phrase.trim()) return t('Enter the secret phrase');
       if (!v.password) return t('Enter the password');
       if (file) {
         const fd = new FormData();
         fd.append('password', v.password); // first: a wrong one stops the upload early
+        if (sealed) fd.append('phrase', v.phrase.trim());
         fd.append('file', file);
         await api('POST', '/api/admin/backups/restore', fd);
       } else {

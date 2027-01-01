@@ -1,6 +1,6 @@
 // Package webdav is a small WebDAV client: enough to keep copies of the
 // backups in a folder of a WebDAV server (Nextcloud, ownCloud, a NAS,
-// Koofr, …): upload, list, delete.
+// Koofr, …): upload, download, list, delete.
 //
 // The address is set by an administrator, so unlike the feeds it may be on
 // the local network (a NAS at home). Redirects are not followed: the
@@ -159,7 +159,11 @@ func (c *Client) Upload(ctx context.Context, name, file string) error {
 		return err
 	}
 	tmp := name + ".part"
-	resp, err := c.do(ctx, http.MethodPut, c.fileURL(tmp), f, st.Size(), map[string]string{"Content-Type": "application/gzip"})
+	kind := "application/gzip"
+	if !strings.HasSuffix(name, ".gz") {
+		kind = "application/octet-stream" // encrypted
+	}
+	resp, err := c.do(ctx, http.MethodPut, c.fileURL(tmp), f, st.Size(), map[string]string{"Content-Type": kind})
 	if err != nil {
 		return err
 	}
@@ -176,6 +180,19 @@ func (c *Client) Upload(ctx context.Context, name, file string) error {
 	}
 	resp.Body.Close()
 	return nil
+}
+
+// Download opens a file of the folder. It asks for the bytes as they are:
+// some servers would send a .gz file as compressed text.
+func (c *Client) Download(ctx context.Context, name string) (io.ReadCloser, error) {
+	resp, err := c.do(ctx, http.MethodGet, c.fileURL(name), nil, 0, map[string]string{"Accept-Encoding": "identity"})
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, statusError(resp)
+	}
+	return resp.Body, nil
 }
 
 type multistatus struct {

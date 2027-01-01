@@ -1,5 +1,5 @@
 """Account: two-step verification, connected devices, backups."""
-import base64, gzip, hashlib, hmac, os, sqlite3, struct, tempfile, time
+import base64, gzip, hashlib, hmac, http.server, os, sqlite3, struct, tempfile, threading, time, urllib.parse
 from lib import *
 
 
@@ -116,6 +116,112 @@ def delete_backup_and_webdav(browser):
     check(not pg.errors, "no page errors")
 
 
+class Dav(http.server.BaseHTTPRequestHandler):
+    """A WebDAV folder in memory, enough for the copies."""
+    files = {}
+
+    def log_message(self, *a):
+        pass
+
+    def answer(self, code, body=b""):
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def name(self, path=None):
+        return urllib.parse.urlparse(path or self.path).path.rsplit("/", 1)[-1]
+
+    def do_PROPFIND(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        rows = "".join(f"<d:response><d:href>/bk/{n}</d:href><d:propstat><d:prop><d:resourcetype/></d:prop></d:propstat></d:response>" for n in self.files)
+        self.answer(207, f'<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">{rows}</d:multistatus>'.encode())
+
+    def do_PUT(self):
+        self.files[self.name()] = self.rfile.read(int(self.headers["Content-Length"]))
+        self.answer(201)
+
+    def do_MOVE(self):
+        self.files[self.name(self.headers["Destination"])] = self.files.pop(self.name())
+        self.answer(201)
+
+    def do_GET(self):
+        body = self.files.get(self.name())
+        self.answer(200 if body is not None else 404, body or b"")
+
+    def do_DELETE(self):
+        self.answer(204 if self.files.pop(self.name(), None) is not None else 404)
+
+
+def wait_files(pg, test, what):
+    for _ in range(60):
+        if Dav.files and test(list(Dav.files)):
+            return check(True, what)
+        pg.wait_for_timeout(250)
+    check(False, f"{what}: {list(Dav.files)}")
+
+
+def encrypted_copies(browser):
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Dav)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    pg = login(context(browser))
+    pg.click("button[aria-label=Impostazioni]")
+    pg.wait_for_timeout(700)
+    settings_page(pg, "backup")
+    pg.click("text=Crea un backup ora")
+    pg.wait_for_timeout(900)
+    pg.click("text=Copia su un server WebDAV…")
+    pg.fill(".sheet form input[name=url]", f"http://127.0.0.1:{srv.server_port}/bk/")
+    pg.fill(".sheet form input[name=current]", ADMIN[1])
+    pg.click(".sheet form button[type=submit]")
+    wait_files(pg, lambda f: all(n.endswith(".db.gz") for n in f), "the copies are readable at first")
+    count = len(Dav.files)
+
+    pg.click("text=Cifra le copie…")
+    form = pg.locator(".sheet form")
+    phrase = form.locator("input[name=phrase]").input_value()
+    check(len(phrase) == 29, "a phrase is suggested")
+    form.locator("input[name=current]").fill(ADMIN[1])
+    form.locator("button[type=submit]").click()
+    pg.wait_for_selector(".sheet .text-danger:has-text('Prima salva la frase')")
+    form.locator("[role=switch]").click()
+    form.locator("button[type=submit]").click()
+    wait_files(pg, lambda f: len(f) == count and all(n.endswith(".db.gz.age") for n in f), "the copies already there are encrypted")
+    check(all(b.startswith(b"age-encryption.org/v1") for b in Dav.files.values()), "as age files")
+    check(phrase not in str(sql("SELECT value FROM settings")), "the phrase is not in clear in the database")
+
+    # The phrase again, with the password.
+    pg.click("text=Copie cifrate")
+    pg.click("text=Mostra la frase")
+    pg.wait_for_timeout(500)
+    pg.fill(".sheet form input[name=current]", ADMIN[1])
+    pg.click(".sheet form button[type=submit]")
+    pg.wait_for_selector(".sheet form input[name=phrase]")
+    check(pg.input_value(".sheet form input[name=phrase]") == phrase, "the phrase can be seen again")
+    pg.click(".sheet form button[type=submit]")
+    pg.wait_for_timeout(500)
+
+    # Restoring an encrypted copy asks for its phrase.
+    name = max(Dav.files)
+    path = os.path.join(tempfile.mkdtemp(), name)
+    with open(path, "wb") as f:
+        f.write(Dav.files[name])
+    with pg.expect_file_chooser() as fc:
+        pg.click("text=Ripristina da un file…")
+    fc.value.set_files(path)
+    pg.fill(".sheet form input[name=phrase]", "not the right one")
+    pg.fill(".sheet form input[name=password]", ADMIN[1])
+    pg.click(".sheet form button[type=submit]")
+    pg.wait_for_selector(".sheet .text-danger:has-text('la frase segreta non apre questo backup')")
+    sql("UPDATE articles SET starred = 1")
+    pg.fill(".sheet form input[name=phrase]", phrase)
+    pg.click(".sheet form button[type=submit]")
+    pg.wait_for_selector("#login input[name=username]:visible", timeout=30000)
+    check(sql("SELECT COUNT(*) FROM articles WHERE starred = 1")[0][0] == 0, "the encrypted copy is restored")
+    sql("DELETE FROM settings WHERE key LIKE 'webdav%' OR key LIKE 'copies%'")
+    srv.shutdown()
+
+
 def restore(browser):
     pg = login(context(browser))
     pg.click("button[aria-label=Impostazioni]")
@@ -201,4 +307,4 @@ def keep_articles(browser):
 
 
 if __name__ == "__main__":
-    run(two_step_verification, backups, keep_articles, delete_backup_and_webdav, restore)
+    run(two_step_verification, backups, keep_articles, delete_backup_and_webdav, encrypted_copies, restore)
