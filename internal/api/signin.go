@@ -51,21 +51,23 @@ func (s *Server) knownDevice(r *http.Request, uid int64) (string, bool) {
 	return c.Value[:i], true
 }
 
-// rememberDevice marks the browser as known to uid, if it is not yet.
-func (s *Server) rememberDevice(w http.ResponseWriter, r *http.Request, uid int64) {
+// rememberDevice marks the browser as known to uid, if it is not yet: then it
+// returns the new id.
+func (s *Server) rememberDevice(w http.ResponseWriter, r *http.Request, uid int64) string {
 	if _, ok := s.knownDevice(r, uid); ok {
-		return
+		return ""
 	}
 	payload := strconv.FormatInt(uid, 10) + "." + auth.RandomToken(16)
 	mac, err := s.deviceMAC(payload)
 	if err != nil {
 		slog.Error("device key", "err", err)
-		return
+		return ""
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: deviceCookie, Value: payload + "." + mac, Path: "/api", MaxAge: int(deviceTTL.Seconds()),
 		HttpOnly: true, Secure: s.secure(r), SameSite: http.SameSiteLaxMode,
 	})
+	return payload
 }
 
 // signInLimits are the limits for an attempt on account (a username or

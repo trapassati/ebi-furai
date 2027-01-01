@@ -15,6 +15,12 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
   opens them too.
 - If you restore a backup from before the encryption was turned on, the copies stop and ask for the phrase instead of
   going out readable.
+- **Know when somebody tries to get in**: a dot on the Settings button and a card tell you when an address is stopped
+  after too many wrong passwords, when somebody has your password but not the two-step code, and when a new device
+  signs in. The devices you already use don't count when you mistype.
+- **Settings → Account → Sign-in attempts** lists the last 30 days: how many attempts, from which address, when.
+- The two serious cases, your password known to others and a new device, also send a notification to the devices where
+  notifications are on.
 
 The encrypted copies are optional. The backups on the server itself stay as they are.
 

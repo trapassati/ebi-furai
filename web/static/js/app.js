@@ -20,11 +20,13 @@ import * as sounds from './sounds.js';
 import './scrollbars.js';
 import { maybeShowInstallHint } from './install.js';
 import { checkForUpdate, openFromNotification } from './views/update.js';
+import { checkSignins, openSignins } from './views/signins.js';
 import { initSaved, saveFromBookmarklet } from './views/saved.js';
 
 // Opened from the notification of a new version (read before the routes
 // rewrite the address).
 let openedForUpdate = location.hash === '#/update';
+let openedForSignins = location.hash === '#/signins';
 // Opened by the "Save for later" bookmarklet: #/save?url=…
 let pageToSave = location.hash.startsWith('#/save?') ? new URLSearchParams(location.hash.slice(7)).get('url') : null;
 
@@ -519,6 +521,12 @@ async function start(me) {
   } else {
     checkForUpdate({ force: true });
   }
+  if (openedForSignins) {
+    openedForSignins = false;
+    openSignins();
+  } else {
+    checkSignins({ force: true });
+  }
   if (pageToSave) {
     const url = pageToSave;
     pageToSave = null;
@@ -574,6 +582,7 @@ async function init() {
     if (document.visibilityState !== 'visible' || !state.me) return;
     reloadSources();
     checkForUpdate();
+    checkSignins();
     if (Date.now() - offline.status.lastSync > 10 * 60 * 1000) offline.syncNow();
     // After a long pause show fresh articles, unless the user is reading
     // one on a phone or has scrolled down the list (keep their place).
@@ -651,6 +660,7 @@ function registerServiceWorker() {
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (!e.data || e.data.type !== 'navigate' || !state.me) return;
     if (new URL(e.data.url).hash === '#/update') { openFromNotification(); return; }
+    if (new URL(e.data.url).hash === '#/signins') { openSignins(); return; }
     const parts = new URL(e.data.url).hash.replace(/^#\/?/, '').split('/');
     const source = parts[1] && ctx.sourceExists(parts[1]) ? parts[1] : 'unread';
     const same = source === state.source;

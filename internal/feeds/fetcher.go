@@ -154,6 +154,9 @@ func (f *Fetcher) maintenance() {
 	if err := f.store.PurgeExpiredSessions(); err != nil {
 		slog.Error("purge sessions", "err", err)
 	}
+	if err := f.store.PurgeSignInEvents(); err != nil {
+		slog.Error("purge sign-in events", "err", err)
+	}
 	f.store.Optimize()
 }
 
