@@ -78,6 +78,67 @@ def reorder_folders(browser):
         remove_folders()
 
 
+def reorder_feeds(browser):
+    """The feeds of one folder, and those outside any, by hand and back."""
+    uid = sql("SELECT id FROM users WHERE username = 'admin'")[0][0]
+    folder = sql("SELECT id FROM folders WHERE name = 'Tecnologia'")[0][0]
+    for name in ("Alfa", "Zeta"):
+        sql("INSERT INTO feeds(user_id, folder_id, url, title, created_at, next_fetch_at) VALUES(?, ?, ?, ?, 0, 4102444800)", uid, folder, f"https://example.com/e2e-{name}", name)
+    stored = lambda: [r[0] for r in sql("SELECT title FROM feeds WHERE folder_id = ? AND position > 0 ORDER BY position", folder)]
+    try:
+        for device in (IPHONE, IPAD, DESKTOP):
+            sql("UPDATE feeds SET position = 0")
+            pg = login(context(browser, device))
+            names = lambda: pg.locator(".reorder-row .name").all_text_contents()
+            pg.locator(f".feed-row[data-key='folder:{folder}']").click(button="right")
+            pg.click("text=Riordina i feed")
+            pg.wait_for_selector(".reorder-row")
+            pg.wait_for_timeout(1000)
+            check(names() == ["Alfa", "Blog di tecnologia", "Zeta"], "only the feeds of the folder, by name")
+            check(not pg.locator(".reorder-reset").is_visible(), "nothing to put back yet")
+            handle = pg.locator(".reorder-row .drag-handle").first.bounding_box()
+            target = pg.locator(".reorder-row").nth(2).bounding_box()
+            x, y = handle["x"] + handle["width"] / 2, handle["y"] + handle["height"] / 2
+            pg.mouse.move(x, y)
+            pg.mouse.down()
+            for i in range(1, 13):
+                pg.mouse.move(x, y + (target["y"] + target["height"] * 0.7 - handle["y"]) * i / 12)
+                pg.wait_for_timeout(30)
+            pg.mouse.up()
+            pg.wait_for_timeout(600)
+            order = ["Blog di tecnologia", "Zeta", "Alfa"]
+            check(names() == order and stored() == order, "dragged to the end and saved")
+            pg.click(".reorder-reset")
+            pg.wait_for_timeout(600)
+            check(names() == ["Alfa", "Blog di tecnologia", "Zeta"] and stored() == [], "back to the alphabetical order")
+            pg.click(".toast-action")
+            pg.wait_for_timeout(600)
+            check(names() == order and stored() == order, "undone")
+            pg.click("button.reorder-done")
+            pg.wait_for_timeout(400)
+            pg.locator(f".folder-toggle[data-for='folder:{folder}']").click()
+            pg.wait_for_timeout(600)
+            check(pg.locator(f"[data-folder='{folder}'] .nested .name").all_text_contents() == order, "the home in the new order")
+            check(not pg.errors, "no page errors")
+            pg.context.close()
+        # Outside any folder, from the menu of a feed, with the keyboard.
+        pg = login(context(browser, DESKTOP))
+        first = sql("SELECT id FROM feeds WHERE title = 'Notizie del giorno'")[0][0]
+        pg.locator(f".feed-row[data-key='feed:{first}']").click(button="right")
+        pg.click("text=Riordina i feed")
+        pg.wait_for_selector(".reorder-row")
+        pg.wait_for_timeout(800)
+        check("Feed senza cartella" in pg.locator(".reorder-wrap").text_content(), "the feeds outside any folder")
+        pg.locator(".reorder-row .drag-handle").first.focus()
+        pg.keyboard.press("ArrowDown")
+        pg.wait_for_timeout(500)
+        check([r[0] for r in sql("SELECT title FROM feeds WHERE folder_id IS NULL AND position > 0 ORDER BY position")] == ["Ricette", "Notizie del giorno"], "moved with the arrows")
+        check(not pg.errors, "no page errors")
+    finally:
+        sql("DELETE FROM feeds WHERE url LIKE 'https://example.com/e2e-%'")
+        sql("UPDATE feeds SET position = 0")
+
+
 def stats_page(browser):
     today = int(time.time()) // 86400
     news = sql("SELECT id FROM feeds WHERE title = 'Notizie del giorno'")[0][0]
@@ -104,4 +165,4 @@ def stats_page(browser):
         sql("DELETE FROM feed_opens")
 
 
-run(folder_keeps_place, reorder_folders, stats_page)
+run(folder_keeps_place, reorder_folders, reorder_feeds, stats_page)

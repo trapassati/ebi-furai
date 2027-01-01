@@ -142,6 +142,7 @@ func (s *Server) Routes() http.Handler {
 			r.Delete("/folders/{id}", s.handleDeleteFolder)
 
 			r.Post("/feeds", s.handleAddFeed)
+			r.Put("/feeds/order", s.handleFeedOrder)
 			r.Put("/feeds/{id}/auth", s.handleFeedAuth)
 			r.Put("/feeds/{id}/url", s.handleFeedURL)
 			r.Patch("/feeds/{id}", s.handleUpdateFeed)

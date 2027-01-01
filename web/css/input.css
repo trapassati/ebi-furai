@@ -479,7 +479,7 @@ html.ios-app {
   }
   .feed-row.nested .feed-badge { width: calc(32px * var(--ui)); height: calc(32px * var(--ui)); }
 
-  /* ---- reordering the folders ---- */
+  /* ---- reordering the folders, or the feeds of one ---- */
   .feed-rows.reorder { position: relative; display: flex; flex-direction: column; gap: calc(6px * var(--ui)); }
   .reorder-row { display: flex; align-items: center; gap: calc(12px * var(--ui)); background: var(--c-raise); box-shadow: var(--shadow-card); padding-right: calc(4px * var(--ui)); position: relative; cursor: default; }
   .reorder-row.dragging { z-index: 5; box-shadow: var(--shadow-float); transition: none; }
@@ -488,6 +488,8 @@ html.ios-app {
   .drag-handle svg { width: calc(22px * var(--ui)); height: calc(22px * var(--ui)); }
   .reorder-row.dragging .drag-handle { color: var(--c-accent); cursor: grabbing; }
   .reorder-done { font-size: 0.9375rem; font-weight: 600; color: #fff; background: var(--grad-primary); box-shadow: var(--shadow-btn); border-radius: 9999px; padding: 0 calc(16px * var(--ui)); min-height: calc(34px * var(--ui)); align-self: center; }
+  .reorder-reset { display: block; margin: calc(8px * var(--ui)) auto 0; min-height: calc(44px * var(--ui)); padding: 0 calc(16px * var(--ui)); font-size: 0.9375rem; font-weight: 500; color: var(--c-accent); }
+  .reorder-reset[hidden] { display: none; }
   .reorder-hint { font-size: 0.8125rem; color: var(--c-muted); padding: 0 calc(20px * var(--ui)) calc(10px * var(--ui)); margin-top: calc(-4px * var(--ui)); }
 
   /* ---- segmented control ---- */
@@ -1184,6 +1186,7 @@ html.desk body {
 .desk .feed-row:hover { background: var(--c-hover); }
 .desk .feed-row.nested { padding-left: calc(30px * var(--ui)); }
 .desk .reorder-done { min-height: calc(26px * var(--ui)); font-size: 0.8125rem; padding: 0 calc(12px * var(--ui)); box-shadow: none; }
+.desk .reorder-reset { min-height: calc(28px * var(--ui)); font-size: 0.8125rem; }
 .desk .reorder-hint { font-size: 0.75rem; padding: 0 calc(20px * var(--ui)) calc(8px * var(--ui)); margin-top: 0; }
 .desk .reorder-row { min-height: calc(44px * var(--ui)); }
 .desk .reorder-row .meta { display: block; }

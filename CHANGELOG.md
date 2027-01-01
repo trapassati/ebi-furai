@@ -2,6 +2,13 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.27.0
+
+- **Reorder the feeds**: "Reorder feeds" in the menu of a folder, or of a feed, shows handles to drag them (or move
+  them with the arrow keys), one folder at a time. The order is kept on every device.
+- Until you reorder them the feeds stay in alphabetical order, and "Back to alphabetical order" returns to it. New
+  feeds go after the ones you have put in order.
+
 ## 1.26.0
 
 - **Stronger protection against password guessing**. Attempts were already limited, but many requests sent at the
