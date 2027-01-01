@@ -114,3 +114,95 @@ func TestSetFolderOrder(t *testing.T) {
 		t.Fatalf("someone else's folder moved to %d", pos)
 	}
 }
+
+// The feeds of a folder take the order given, new ones come after them by
+// name, and a feed that changes folder leaves its place behind.
+func TestSetFeedOrder(t *testing.T) {
+	st, uid := statsStore(t)
+	other, _ := st.DB.Exec(`INSERT INTO users(username, password_hash, is_admin, created_at, lang) VALUES('o', 'x', 0, 0, 'it')`)
+	oid, _ := other.LastInsertId()
+	folder, _ := st.CreateFolder(uid, "Folder")
+	add := func(user int64, name string, folderID int64) int64 {
+		id, err := st.CreateFeed(user, "https://example.com/"+name, name, "", folderID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	a, b, c := add(uid, "a", folder), add(uid, "B", folder), add(uid, "c", folder)
+	x := add(oid, "x", 0)
+	check := func(what, want string) {
+		t.Helper()
+		src, err := st.Sources(uid, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, f := range src.Folders {
+			if f.ID == folder {
+				for _, feed := range f.Feeds {
+					got += feed.Title
+				}
+			}
+		}
+		if got != want {
+			t.Fatalf("%s: %q, want %q", what, got, want)
+		}
+		// Reeder and the OPML file follow the same order.
+		api, _ := st.APIFeeds(uid)
+		got = ""
+		for _, f := range api {
+			if f.Folder == "Folder" {
+				got += f.Title
+			}
+		}
+		if got != want {
+			t.Fatalf("%s, API: %q, want %q", what, got, want)
+		}
+		out, _ := st.ExportFeeds(uid)
+		got = ""
+		for _, f := range out {
+			if f.Folder == "Folder" {
+				got += f.Title
+			}
+		}
+		if got != want {
+			t.Fatalf("%s, OPML: %q, want %q", what, got, want)
+		}
+	}
+	set := func(ids ...int64) {
+		t.Helper()
+		if err := st.SetFeedOrder(uid, folder, ids); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("at first", "aBc")
+	set(c, x, a, b)
+	check("reordered", "caB")
+	var pos int
+	st.DB.QueryRow(`SELECT position FROM feeds WHERE id = ?`, x).Scan(&pos)
+	if pos != 0 {
+		t.Fatalf("someone else's feed moved to %d", pos)
+	}
+	add(uid, "A2", folder)
+	check("a new feed", "caBA2")
+	if err := st.MoveFeed(uid, c, folder); err != nil {
+		t.Fatal(err)
+	}
+	check("moved to the same folder", "caBA2")
+	st.MoveFeed(uid, c, 0)
+	st.MoveFeed(uid, c, folder)
+	check("gone and back", "aBA2c")
+	set()
+	check("alphabetical again", "aA2Bc")
+
+	set(c, a)
+	if err := st.DeleteFolder(uid, folder); err != nil {
+		t.Fatal(err)
+	}
+	var placed int
+	st.DB.QueryRow(`SELECT COUNT(*) FROM feeds WHERE position > 0`).Scan(&placed)
+	if placed != 0 {
+		t.Fatal("the feeds of a deleted folder kept their place")
+	}
+}

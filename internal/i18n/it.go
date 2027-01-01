@@ -95,6 +95,7 @@ var it = map[string]string{
 	"no list downloaded":                                           "nessuna lista scaricata",
 	"no readable content found":                                    "nessun contenuto leggibile trovato",
 	"no such endpoint":                                             "endpoint inesistente",
+	"too many feeds":                                               "troppi feed",
 	"no such folder":                                               "cartella inesistente",
 	"not found":                                                    "non trovato",
 	"only http and https URLs are allowed":                         "sono ammessi solo URL http e https",
