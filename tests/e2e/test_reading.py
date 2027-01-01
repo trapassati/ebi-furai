@@ -417,6 +417,85 @@ def reading_position_kept_on_back(browser):
     check(not a.errors, "no page errors")
 
 
+# A screen lock that counts: held now, asked in all. With __slow the answer
+# takes a moment, as on a real device.
+FAKE_WAKE = """(() => {
+  window.__held = 0; window.__asked = 0; window.__slow = 0;
+  const locks = new Set();
+  const make = () => {
+    const l = { released: false, release: async () => { if (!l.released) { l.released = true; locks.delete(l); window.__held--; } } };
+    window.__held++; locks.add(l);
+    return l;
+  };
+  const wakeLock = { request: async () => { window.__asked++; if (window.__slow) await new Promise((r) => setTimeout(r, window.__slow)); return make(); } };
+  Object.defineProperty(navigator, 'wakeLock', { value: wakeLock, configurable: true });
+  let state = 'visible';
+  Object.defineProperty(document, 'visibilityState', { get: () => state, configurable: true });
+  window.__show = (on) => {
+    state = on ? 'visible' : 'hidden';
+    if (!on) locks.forEach((l) => l.release());
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+})()"""
+
+
+def listen_keeps_screen_on(browser):
+    ctx = context(browser)
+    ctx.add_init_script(FAKE_SPEECH.replace(", 40);", ", 4000);"))
+    ctx.add_init_script(FAKE_WAKE)
+    pg = login(ctx)
+
+    def held(n, msg):
+        pg.wait_for_timeout(150)
+        got = pg.evaluate("window.__held")
+        check(got == n, f"{msg} ({got})")
+
+    open_collection(pg, 3)
+    pg.click(".arow >> nth=0")
+    pg.wait_for_selector(".article-body")
+    pg.wait_for_timeout(600)
+    held(0, "just reading, the screen turns off as usual")
+    pg.click("#pane-reader button[aria-label=Ascolta]")
+    pg.wait_for_selector(".listen-bar")
+    held(1, "kept on while the article is read")
+    pg.click(".listen-bar button[aria-label='Paragrafo successivo']")
+    held(1, "once only, going on")
+    check(pg.evaluate("window.__asked") == 1, "asked once")
+    pg.click(".listen-play")
+    held(0, "off as usual in pause")
+    pg.click(".listen-play")
+    held(1, "kept on again after the pause")
+
+    # Hidden, the system lets it go; the voice went on, so it is asked again.
+    pg.evaluate("window.__show(false)")
+    held(0, "let go when the app is hidden")
+    pg.evaluate("window.__show(true)")
+    held(1, "kept on again when the app is back and still reading")
+    # iOS stops the voice meanwhile: the player is in pause.
+    pg.evaluate("window.__show(false); speechSynthesis.cancel(); window.__show(true)")
+    held(0, "not when the voice stopped meanwhile")
+
+    # Paused before the system answers: not left on.
+    pg.evaluate("window.__slow = 400")
+    pg.click(".listen-play")
+    pg.click(".listen-play")
+    pg.wait_for_timeout(600)
+    held(0, "a late answer does not leave the screen on")
+    pg.evaluate("window.__slow = 0")
+    pg.click(".listen-play")
+    held(1, "reading again")
+    pg.click(".listen-bar button[aria-label='Smetti di ascoltare']")
+    held(0, "off as usual once closed")
+
+    # Refused (low power mode): it reads all the same.
+    pg.evaluate("void (navigator.wakeLock.request = async () => { throw new DOMException('no', 'NotAllowedError'); })")
+    n = pg.evaluate("window.__said.length")
+    pg.click("#pane-reader button[aria-label=Ascolta]")
+    pg.wait_for_timeout(200)
+    check(pg.evaluate("window.__said.length") > n, "refused, it reads all the same")
+    check(not pg.errors, "no page errors")
+
+
 def listen_settings(browser):
     ctx = context(browser)
     ctx.add_init_script(FAKE_SPEECH)
@@ -488,4 +567,4 @@ def reader_bar_groups(browser):
 
 
 if __name__ == "__main__":
-    run(mark_all_and_undo, mark_all_undo_keyboard, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, reading_position, reading_position_kept_on_back, listen_settings, voices_arrive_late, reader_bar_groups)
+    run(mark_all_and_undo, mark_all_undo_keyboard, counters_follow_server, empty_states_aligned, preferences_per_device, image_viewer, sound_effects, reading_appearance, listen_to_article, listen_keeps_screen_on, reading_position, reading_position_kept_on_back, listen_settings, voices_arrive_late, reader_bar_groups)

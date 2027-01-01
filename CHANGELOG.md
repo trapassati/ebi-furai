@@ -2,6 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Listen keeps the screen on**: while an article is read aloud the screen no longer turns off by itself, which
+  stopped the voice on the iPhone and iPad. Paused or closed, the screen turns off as usual. On the iPhone and iPad it
+  needs iOS 18.4 or later. Locking the device with its button still stops the voice: iOS does not allow otherwise.
+
 ## 1.27.0
 
 - **Reorder the feeds**: "Reorder feeds" in the menu of a folder, or of a feed, shows handles to drag them (or move
