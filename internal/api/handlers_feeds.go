@@ -72,6 +72,32 @@ func (s *Server) handleFolderOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
+// handleFeedOrder saves the order of the feeds of a folder (folder_id 0: the
+// feeds outside any). An empty list goes back to the alphabetical order.
+func (s *Server) handleFeedOrder(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		FolderID int64   `json:"folder_id"`
+		IDs      []int64 `json:"ids"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if len(req.IDs) > 10000 {
+		writeError(w, http.StatusBadRequest, "too many feeds")
+		return
+	}
+	uid := userID(r)
+	if req.FolderID != 0 && !s.store.FolderExists(uid, req.FolderID) {
+		writeError(w, http.StatusBadRequest, "no such folder")
+		return
+	}
+	if err := s.store.SetFeedOrder(uid, req.FolderID, req.IDs); err != nil {
+		storeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
 func (s *Server) handleUpdateFolder(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {

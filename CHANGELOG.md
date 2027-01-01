@@ -2,8 +2,12 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 1.27.0
 
+- **Reorder the feeds**: "Reorder feeds" in the menu of a folder, or of a feed, shows handles to drag them (or move
+  them with the arrow keys), one folder at a time. The order is kept on every device.
+- Until you reorder them the feeds stay in alphabetical order, and "Back to alphabetical order" returns to it. New
+  feeds go after the ones you have put in order.
 - **Encrypted copies on WebDAV**: Settings → Administration → Data and backups → "Encrypt the copies…". A secret
   phrase, suggested by the app or your own, is then needed to open them. The copies already in the folder are replaced
   with encrypted ones. Keep the phrase outside the server: without it nobody can open the copies.
@@ -12,7 +16,7 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - If you restore a backup from before the encryption was turned on, the copies stop and ask for the phrase instead of
   going out readable.
 
-Optional, nothing to set up. The backups on the server itself stay as they are.
+The encrypted copies are optional. The backups on the server itself stay as they are.
 
 ## 1.26.0
 
