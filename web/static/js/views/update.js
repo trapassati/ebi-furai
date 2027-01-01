@@ -43,6 +43,10 @@ function setUpdate(u) {
 
 // wentBack: this version was installed, did not start, and was taken away.
 const wentBack = (self, version) => self.result.status === 'rolledback' && self.result.version === version;
+// refused: the last update stopped at the signature. The installer does not
+// look inside such a version, so it cannot say which one it was.
+const refused = (self) => self.result.status === 'failed' && self.result.step === 'signature';
+const REFUSED = () => t('The new version is not signed as it should be, so it was not installed. It may not come from who makes Ebi Furai: do not install it by hand.');
 
 // checkForUpdate runs when the app opens and when it comes back to the
 // foreground (at most once a minute, or every time while an update waits, so
@@ -58,7 +62,7 @@ export async function checkForUpdate({ force = false } = {}) {
   setUpdate(r.available ? r.update : null);
   if (!state.update || told(state.update.latest)) return;
   // Installed tonight by itself: nothing to do.
-  if (r.self && r.self.auto && !wentBack(r.self, state.update.latest)) return;
+  if (r.self && r.self.auto && !wentBack(r.self, state.update.latest) && !refused(r.self)) return;
   showCard(state.update);
 }
 
@@ -175,6 +179,7 @@ function followUpdate(u, before) {
       const ended = result.at !== before && result.status !== 'running';
       if (r.update.current === u.latest || (ended && result.status === 'ok')) { location.reload(); return; }
       if (ended && result.status === 'rolledback') { stop(t('Update not installed'), t('The new version did not start: the previous one is running again, with your data as it was.')); return; }
+      if (ended && result.step === 'signature') { stop(t('Update not installed'), REFUSED()); return; }
       if (ended) {
         stop(t('Update not installed'), result.step === 'download'
           ? t('The new version could not be downloaded. Nothing has changed: try again later.')
@@ -201,6 +206,7 @@ function installControls(u, self) {
   });
   return h('div', { class: 'flex flex-col gap-3' },
     wentBack(self, u.latest) ? h('p', { class: 'text-[0.9375rem] px-1 text-danger update-failed', text: t('This version was installed but did not start, so the previous one was put back. The server\'s log tells why (journalctl -u ebi-furai).') }) : null,
+    refused(self) ? h('p', { class: 'text-[0.9375rem] px-1 text-danger update-failed', text: REFUSED() }) : null,
     btn,
     h('p', { class: 'text-[0.875rem] text-muted px-1', text: t('The app stops for a few seconds. If the new version does not start, the previous one comes back with your data.') }),
     h('p', { class: 'text-[0.875rem] text-muted px-1', text: self.auto

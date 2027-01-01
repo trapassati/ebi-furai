@@ -71,11 +71,13 @@ jobs:
         run: |
           sh scripts/fetch-gsap.sh
           go mod tidy
+          ssh-keygen -q -t ed25519 -N "" -f /tmp/release-key # a key for the test only
+          cp /tmp/release-key.pub internal/update/release-keys.txt
           for v in 1.1.0 1.2.0; do
             CGO_ENABLED=0 go build -ldflags="-X main.version=$v" -o "/tmp/ebi-furai-$v" ./cmd/ebi-furai
           done
       - name: Install, update, go back
-        run: sudo I_KNOW=1 tests/service/run.sh /tmp/ebi-furai-1.1.0 /tmp/ebi-furai-1.2.0
+        run: sudo I_KNOW=1 tests/service/run.sh /tmp/ebi-furai-1.1.0 /tmp/ebi-furai-1.2.0 /tmp/release-key
 
   docker:
     name: Docker image

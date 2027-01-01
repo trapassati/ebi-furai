@@ -33,7 +33,7 @@ type Self struct {
 // Result is how the last update went, as written by scripts/install.sh.
 type Result struct {
 	Status  string `json:"status"` // running, ok, failed (nothing changed) or rolledback
-	Step    string `json:"step"`   // where it stopped: download, checksum, copy, install, start
+	Step    string `json:"step"`   // where it stopped: download, signature, checksum, older, copy, install, start
 	Version string `json:"version"`
 	From    string `json:"from"`
 	At      int64  `json:"at"`

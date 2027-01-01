@@ -21,8 +21,12 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 - **Settings → Account → Sign-in attempts** lists the last 30 days: how many attempts, from which address, when.
 - The two serious cases, your password known to others and a new device, also send a notification to the devices where
   notifications are on.
+- **Releases are signed**. Before updating by itself, a Linux service checks that the new version was signed by the
+  release process and is not an older one; otherwise it installs nothing and the app says so. This stops whoever
+  replaces the published files, not whoever takes over the GitHub account.
 
-The encrypted copies are optional. The backups on the server itself stay as they are.
+Nothing to do. The encrypted copies are optional, and the backups on the server itself stay as they are. This version
+arrives as usual: the signature is checked from the next one on. With Docker nothing changes there.
 
 ## 1.26.0
 
