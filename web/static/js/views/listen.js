@@ -231,6 +231,30 @@ export function rateLabel(r) {
   return new Intl.NumberFormat(document.documentElement.lang || undefined).format(r) + '×';
 }
 
+// ---- the screen ----
+
+// iOS stops the voice when the screen locks, and a page cannot avoid it: the
+// screen is kept on while the article is read, and only then. Where that is
+// not possible (an old system, low power mode) it turns off as usual.
+let screenLock = null;
+let asking = false;
+
+async function keepScreenOn() {
+  const wanted = () => !!player && player.playing && document.visibilityState === 'visible';
+  if (!wanted()) {
+    const lock = screenLock;
+    screenLock = null;
+    if (lock) lock.release().catch(() => {});
+    return;
+  }
+  if (asking || (screenLock && !screenLock.released) || !navigator.wakeLock) return;
+  asking = true;
+  try { screenLock = await navigator.wakeLock.request('screen'); } catch (e) { /* refused: as usual */ }
+  asking = false;
+  // Paused or closed while the system was answering.
+  if (screenLock && !wanted()) keepScreenOn();
+}
+
 // ---- speaking ----
 
 function speakCurrent() {
@@ -384,6 +408,7 @@ function highlight() {
 function paint() {
   const p = player;
   if (!p) return;
+  keepScreenOn();
   p.playBtn.replaceChildren(icon(p.playing ? 's-pause' : 's-play', 'w-6 h-6'));
   p.playBtn.setAttribute('aria-label', p.playing ? t('Pause') : t('Play'));
   p.prevBtn.disabled = p.i === 0 && p.chunk === 0 && !p.waiting;
@@ -456,6 +481,7 @@ export function stopListening() {
   const p = player;
   if (!p) return;
   player = null;
+  keepScreenOn();
   if (handoff === p) handoff = null;
   p.token++;
   clearTimeout(p.timer);
@@ -468,6 +494,8 @@ export function stopListening() {
 
 // Back from the background: iOS stops the voice without telling. The
 // player then shows the pause state, to go on from the same paragraph.
+// Where the voice went on, the screen is kept on again: the system lets it go
+// when the app is hidden.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || !player || !player.playing || player.waiting) return;
   if (!speechSynthesis.speaking) {
@@ -477,4 +505,5 @@ document.addEventListener('visibilitychange', () => {
     paint();
   }
 });
+document.addEventListener('visibilitychange', () => keepScreenOn());
 window.addEventListener('pagehide', () => stopListening());
