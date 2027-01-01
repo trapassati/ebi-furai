@@ -265,7 +265,14 @@ and the feed passwords: keep it somewhere safe, and copy it away from the server
 To keep **copies elsewhere**, in the same page choose "Copy to a WebDAV server" and give the address of a
 folder (Nextcloud: `https://YOUR-CLOUD/remote.php/dav/files/USER/Backups/ebi-furai/`), a username and a password
 (an app password, where the server has them). Every backup is copied there and the same days and weeks are kept.
-The copies hold every account: use a server you trust. Backups can also be deleted from the list, one by one.
+The copies hold every account: use a server you trust, or **encrypt them**. Backups can also be deleted from the list, one by one.
+
+**Encrypted copies**: once the folder is set, "Encrypt the copies…" protects them with a secret phrase. The app
+suggests one; keep it outside the server, for example in a password manager. The copies already in the folder are
+replaced with encrypted ones (empty the trash of your cloud, if it has one). An administrator can see the phrase again
+in the app, but if both the server and the phrase are lost, nobody can open the copies. They are standard
+[age](https://age-encryption.org) files (`.db.gz.age`): "Restore from a file…" asks for the phrase, and without the
+app `age -d -o backup.db.gz backup.db.gz.age` opens them. The backups on the server itself are not encrypted.
 
 To **restore**, in Settings → Administration → Data and backups tap the restore button next to a backup, or "Restore from a file…" for one
 you downloaded (also from another Ebi Furai installation), and confirm with your password. The file is checked

@@ -22,8 +22,9 @@ import { mountSeason } from '../seasonal.js';
 let ctx;
 let content;
 let scroller;
-// Edit mode of the folders: only the folders, with handles to move them.
-let reordering = false;
+// Edit mode: only the folders, or the feeds of one folder, with handles to
+// move them. null, 'folders' or the id of the folder (0: the feeds outside any).
+let reordering = null;
 let sorter = null;
 let renderLater = false;
 let firstRender = true;
@@ -214,7 +215,7 @@ function feedRow(feed, nested, max) {
   rowBody(feed.title, feed.unread, (feed.unread / max) * 100, TONE_VAR[toneFor(feed.id)], meta, feed.error_count > 0),
   );
   if (feed.auth_user) row.querySelector('.name').after(icon('o-lock-closed', 'w-3.5 h-3.5 text-muted flex-none'));
-  longPress(row, () => feedMenu(feed));
+  longPress(row, () => feedMenu(feed, true));
   return row;
 }
 
@@ -313,11 +314,14 @@ function draw(s) {
   if (s.folders.length || s.feeds.length) {
     const all = s.feeds.concat(...s.folders.map((f) => f.feeds));
     const max = Math.max(1, ...s.folders.map((f) => f.unread), ...all.map((f) => f.unread));
-    if (reordering && s.folders.length) {
-      content.append(reorderList(s.folders));
+    const editor = reordering === null ? null : reordering === 'folders' ? folderEditor(s.folders) : feedEditor(reordering);
+    if (editor) {
+      content.append(editor);
       finishDraw(deck);
       return;
     }
+    // The folder was deleted meanwhile, or its feeds moved away.
+    reordering = null;
     content.append(h('div', { class: 'section-title' }, t('Feeds'), h('small', { text: plural(all.length, t('source'), t('sources')) })));
     // Feeds that keep failing are shown in one place, with what to do.
     const failing = all.filter((f) => f.error_count > 0).length;
@@ -373,32 +377,90 @@ function finishDraw(deck) {
   window.dispatchEvent(new Event('sources:rendered'));
 }
 
-// ---- reordering the folders ----
+// ---- reordering the folders, or the feeds of one ----
 
-function reorderList(folders) {
-  const done = h('button', { class: 'reorder-done', onclick: stopReorder, text: t('Done') });
-  const list = h('div', { class: 'feed-rows reorder' });
-  folders.forEach((f) => {
-    const row = h('div', { class: 'feed-row reorder-row', dataset: { id: String(f.id), key: 'folder:' + f.id } },
-      tile('o-folder', 'aurora'),
-      h('div', { class: 'flex-1 min-w-0' },
-        h('div', { class: 'name truncate', text: f.name }),
-        h('div', { class: 'meta mt-0.5', text: plural(f.feeds.length, t('feed|one'), t('feeds|lower')) })),
-      h('button', { class: 'drag-handle', 'aria-label': t('Move "{0}" (arrows up and down)', f.name) }, icon('o-bars-3')));
-    list.append(row);
-  });
-  sorter = sortable(list, {
-    scroller, rowSelector: '.reorder-row', handleSelector: '.drag-handle',
-    onDrop: saveOrder,
-  });
-  const wrap = h('div', { class: 'reorder-wrap' },
-    h('div', { class: 'section-title' }, t('Folders'), done),
-    h('p', { class: 'reorder-hint', text: t('Drag ≡ to change the order of the folders in the home.') }),
+function reorderRow(id, key, name, art, meta) {
+  return h('div', { class: 'feed-row reorder-row', dataset: { id: String(id), key } },
+    art,
+    h('div', { class: 'flex-1 min-w-0' },
+      h('div', { class: 'name truncate', text: name }),
+      meta ? h('div', { class: 'meta mt-0.5', text: meta }) : null),
+    h('button', { class: 'drag-handle', 'aria-label': t('Move "{0}" (arrows up and down)', name) }, icon('o-bars-3')));
+}
+
+function reorderList(title, hint, rows, onDrop) {
+  const list = h('div', { class: 'feed-rows reorder' }, rows);
+  sorter = sortable(list, { scroller, rowSelector: '.reorder-row', handleSelector: '.drag-handle', onDrop });
+  return h('div', { class: 'reorder-wrap' },
+    h('div', { class: 'section-title' }, h('span', { class: 'truncate', text: title }),
+      h('button', { class: 'reorder-done', onclick: stopReorder, text: t('Done') })),
+    h('p', { class: 'reorder-hint', text: hint }),
     list);
+}
+
+function folderEditor(folders) {
+  if (!folders.length) return null;
+  return reorderList(t('Folders'), t('Drag ≡ to change the order of the folders in the home.'),
+    folders.map((f) => reorderRow(f.id, 'folder:' + f.id, f.name, tile('o-folder', 'aurora'), plural(f.feeds.length, t('feed|one'), t('feeds|lower')))),
+    saveFolderOrder);
+}
+
+// The feeds of a folder (0: those outside any), or null if it is gone.
+function feedGroup(folderId) {
+  const s = state.sources;
+  if (!folderId) return { name: t('Feeds without a folder'), feeds: s.feeds };
+  return s.folders.find((f) => f.id === folderId) || null;
+}
+
+function feedEditor(folderId) {
+  const group = feedGroup(folderId);
+  if (!group || group.feeds.length < 2) return null;
+  const wrap = reorderList(group.name, t('Drag ≡ to change the order of the feeds.'),
+    group.feeds.map((f) => reorderRow(f.id, 'feed:' + f.id, f.title, badge(f, true))),
+    (ids) => saveFeedOrder(folderId, ids));
+  wrap.append(h('button', {
+    class: 'reorder-reset', hidden: !group.feeds.some((f) => f.position), onclick: () => sortByName(folderId),
+    text: t('Back to alphabetical order'),
+  }));
   return wrap;
 }
 
-async function saveOrder(ids) {
+async function saveFeedOrder(folderId, ids) {
+  const group = feedGroup(folderId);
+  if (group) {
+    const place = (f) => { const i = ids.indexOf(String(f.id)); return i < 0 ? ids.length : i; };
+    group.feeds.sort((a, b) => place(a) - place(b));
+    group.feeds.forEach((f) => { f.position = ids.includes(String(f.id)) ? place(f) + 1 : 0; });
+  }
+  const reset = content.querySelector('.reorder-reset');
+  if (reset) reset.hidden = !ids.length;
+  try {
+    await put('/api/feeds/order', { folder_id: folderId, ids: ids.map(Number) });
+  } catch (e) {
+    showError(e);
+    await ctx.afterSourcesChanged();
+  }
+  if (renderLater) { renderLater = false; renderSources(); }
+}
+
+// Undo puts back the order there was: a tap must not lose it.
+async function sortByName(folderId) {
+  const group = feedGroup(folderId);
+  if (!group) return;
+  const before = group.feeds.filter((f) => f.position).map((f) => f.id);
+  const send = async (ids) => {
+    await put('/api/feeds/order', { folder_id: folderId, ids });
+    await ctx.afterSourcesChanged();
+  };
+  try {
+    await send([]);
+    toast(t('Feeds in alphabetical order'), 'success', {
+      action: { label: t('Undo'), onClick: async () => { await send(before); return t('Order restored'); } },
+    });
+  } catch (e) { showError(e); }
+}
+
+async function saveFolderOrder(ids) {
   const s = state.sources;
   const byId = new Map(s.folders.map((f) => [String(f.id), f]));
   s.folders = ids.map((id) => byId.get(id)).filter(Boolean).concat(s.folders.filter((f) => !ids.includes(String(f.id))));
@@ -411,10 +473,10 @@ async function saveOrder(ids) {
   if (renderLater) { renderLater = false; renderSources(); }
 }
 
-function startReorder() {
-  reordering = true;
+function startReorder(what) {
+  reordering = what;
   renderSources();
-  // The folders' title just under the glass bar.
+  // The list's title just under the glass bar.
   const wrap = content.querySelector('.reorder-wrap');
   const bar = scroller.parentElement.querySelector('.bar');
   if (wrap && scroller.clientHeight) {
@@ -426,7 +488,7 @@ function startReorder() {
 }
 
 function stopReorder() {
-  reordering = false;
+  reordering = null;
   sorter = null;
   renderSources();
   if (renderLater) renderLater = false;
@@ -648,7 +710,9 @@ async function changeFeedURL(feed, url = null) {
   } catch (e) { showError(e); }
 }
 
-export function feedMenu(feed) {
+// inHome: opened from the home, where the feeds can be reordered.
+export function feedMenu(feed, inHome = false) {
+  const group = inHome ? feedGroup(feed.folder_id || 0) : null;
   const actions = [
     {
       label: t('Refresh now'), icon: 'o-arrow-path', onSelect: async () => {
@@ -662,9 +726,10 @@ export function feedMenu(feed) {
     { label: t('Mark all as read'), icon: 'o-check-circle', onSelect: () => markSourceRead('feed:' + feed.id) },
     { label: t('Feed settings…'), icon: 'o-adjustments-horizontal', onSelect: () => openFeedSettings(feed) },
     { label: t('Move to folder…'), icon: 'o-arrows-right-left', onSelect: () => moveFeed(feed) },
+    group && group.feeds.length > 1 ? { label: t('Reorder feeds'), icon: 'o-arrows-up-down', onSelect: () => startReorder(feed.folder_id || 0) } : null,
     { label: feed.auth_user ? t('Sign-in: {0}', feed.auth_user) : t('Sign-in with password…'), icon: 'o-lock-closed', onSelect: () => feedAuthDialog(feed) },
     { label: t('Change address…'), icon: 'o-link', onSelect: () => changeFeedURL(feed) },
-  ];
+  ].filter(Boolean);
   if (feed.site_url) actions.push({ label: t('Open the site'), icon: 'o-arrow-top-right-on-square', onSelect: () => window.open(feed.site_url, '_blank', 'noopener') });
   actions.push({
     label: t('Delete feed'), icon: 'o-trash', destructive: true, onSelect: async () => {
@@ -692,7 +757,8 @@ function folderMenu(folder) {
     title: folder.name,
     actions: [
       { label: t('Mark all as read'), icon: 'o-check-circle', onSelect: () => markSourceRead('folder:' + folder.id) },
-      many ? { label: t('Reorder folders'), icon: 'o-arrows-up-down', onSelect: startReorder } : null,
+      folder.feeds.length > 1 ? { label: t('Reorder feeds'), icon: 'o-arrows-up-down', onSelect: () => startReorder(folder.id) } : null,
+      many ? { label: t('Reorder folders'), icon: 'o-arrows-up-down', onSelect: () => startReorder('folders') } : null,
       {
         label: t('Rename'), icon: 'o-pencil-square', onSelect: async () => {
           const v = await promptDialog({ title: t('Rename folder'), value: folder.name });

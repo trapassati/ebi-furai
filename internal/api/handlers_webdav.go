@@ -56,12 +56,15 @@ type webdavInfo struct {
 	URL         string              `json:"url"`
 	User        string              `json:"user"`
 	HasPassword bool                `json:"has_password"`
+	Encrypted   bool                `json:"encrypted"`
 	Status      backup.RemoteStatus `json:"status"`
 }
 
 func (s *Server) webdavInfo(ctx context.Context) webdavInfo {
 	c, _ := s.webdavConfig()
 	info := webdavInfo{Configured: c.URL != "", URL: c.URL, User: c.User, HasPassword: c.Pass != ""}
+	phrase, err := s.store.SecretSetting(settingCopiesPhrase)
+	info.Encrypted = phrase != "" || err != nil
 	if s.backups != nil && info.Configured {
 		info.Status = s.backups.RemoteStatus()
 		if info.Status.LastError != "" {

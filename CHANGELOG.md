@@ -4,12 +4,25 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## 1.27.0
 
+- **Reorder the feeds**: "Reorder feeds" in the menu of a folder, or of a feed, shows handles to drag them (or move
+  them with the arrow keys), one folder at a time. The order is kept on every device.
+- Until you reorder them the feeds stay in alphabetical order, and "Back to alphabetical order" returns to it. New
+  feeds go after the ones you have put in order.
+- **Encrypted copies on WebDAV**: Settings → Administration → Data and backups → "Encrypt the copies…". A secret
+  phrase, suggested by the app or your own, is then needed to open them. The copies already in the folder are replaced
+  with encrypted ones. Keep the phrase outside the server: without it nobody can open the copies.
+- "Restore from a file…" opens encrypted copies with their phrase. They are standard age files, so the `age` command
+  opens them too.
+- If you restore a backup from before the encryption was turned on, the copies stop and ask for the phrase instead of
+  going out readable.
 - **Know when somebody tries to get in**: a dot on the Settings button and a card tell you when an address is stopped
   after too many wrong passwords, when somebody has your password but not the two-step code, and when a new device
   signs in. The devices you already use don't count when you mistype.
 - **Settings → Account → Sign-in attempts** lists the last 30 days: how many attempts, from which address, when.
 - The two serious cases, your password known to others and a new device, also send a notification to the devices where
   notifications are on.
+
+The encrypted copies are optional. The backups on the server itself stay as they are.
 
 ## 1.26.0
 

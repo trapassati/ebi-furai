@@ -478,11 +478,16 @@ export function formDialog({ title, message, fields = [], okLabel = 'OK', destru
         input = h('input', {
           class: 'field', name: f.name, type: f.type || 'text', value: f.value ?? '', placeholder: f.placeholder || '',
           autocomplete: f.autocomplete || 'off', autocapitalize: f.autocapitalize || 'off', autocorrect: 'off', spellcheck: 'false',
-          inputmode: f.inputmode,
+          inputmode: f.inputmode, readonly: f.readonly || null,
         });
       }
       inputs[f.name] = input;
-      form.append(f.label ? h('label', { class: 'flex flex-col gap-1.5' }, h('span', { class: 'field-label', text: f.label }), input) : input);
+      // copy: a button at the end of the field that copies what it holds.
+      const box = f.copy ? h('div', { class: 'flex items-center gap-1' }, input,
+        h('button', { type: 'button', class: 'icon-btn flex-none', 'aria-label': t('Copy'), onclick: () => {
+          navigator.clipboard.writeText(input.value).then(() => toast(t('Copied')), () => toast(t('Copy failed'), 'error'));
+        } }, icon('o-document-duplicate', 'w-5 h-5'))) : input;
+      form.append(f.label ? h('label', { class: 'flex flex-col gap-1.5' }, h('span', { class: 'field-label', text: f.label }), box) : box);
     }
     form.append(errorBox);
     const okBtn = h('button', { type: 'submit', class: 'btn flex-1 ' + (destructive ? 'btn-danger' : 'btn-primary'), text: okLabel });
