@@ -4,6 +4,8 @@ package i18n
 // the code. %s and %d are placeholders: what they stand for is kept (and
 // translated too, when it is itself a known message).
 var it = map[string]string{
+	"Someone used your password, but not the right two-step code. If it wasn't you, change it now.": "Qualcuno ha usato la tua password, ma non il codice in due passaggi giusto. Se non eri tu, cambiala adesso.",
+	"A new device signed in to your account. If it wasn't you, change the password now.":            "Un nuovo dispositivo è entrato nel tuo account. Se non eri tu, cambia subito la password.",
 	"at most 8 times a day":     "al massimo 8 orari",
 	"response too large":        "risposta troppo grande",
 	"listing the folder: %s":    "lettura della cartella: %s",

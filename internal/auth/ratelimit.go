@@ -25,22 +25,29 @@ type Limit struct {
 // insists is kept out for the day; not a private one, which may be a proxy
 // everybody comes through.
 func ByIP(scope, ip string) Limit {
-	l := Limit{Key: scope + "-ip:" + ip, Max: 10}
-	a, err := netip.ParseAddr(ip)
-	if err != nil {
-		return l
-	}
-	a = a.Unmap().WithZone("")
-	l.Key = scope + "-ip:" + a.String()
-	if a.Is6() {
-		if p, err := a.Prefix(64); err == nil {
-			l.Key = scope + "-ip:" + p.String()
+	l := Limit{Key: scope + "-ip:" + Network(ip), Max: 10}
+	if a, err := netip.ParseAddr(ip); err == nil {
+		if a = a.Unmap(); a.IsGlobalUnicast() && !a.IsPrivate() {
+			l.Daily = 50
 		}
 	}
-	if a.IsGlobalUnicast() && !a.IsPrivate() {
-		l.Daily = 50
-	}
 	return l
+}
+
+// Network is what counts as one address: the address itself, or the /64 of
+// an IPv6 one.
+func Network(ip string) string {
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	a = a.Unmap().WithZone("")
+	if a.Is6() {
+		if p, err := a.Prefix(64); err == nil {
+			return p.String()
+		}
+	}
+	return a.String()
 }
 
 // ByUser limits the attempts on one account, from any address.
@@ -81,6 +88,25 @@ func (l *LoginLimiter) Try(limits ...Limit) (*Attempt, time.Duration) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
+	if wait := l.wait(now, limits); wait > 0 {
+		return nil, wait
+	}
+	a := &Attempt{l: l, at: now}
+	for _, lim := range limits {
+		l.hits[lim.Key] = append(l.hits[lim.Key], now)
+		a.keys = append(a.keys, lim.Key)
+	}
+	return a, 0
+}
+
+// Wait tells how long another attempt would have to wait, without starting it.
+func (l *LoginLimiter) Wait(limits ...Limit) time.Duration {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.wait(l.now(), limits)
+}
+
+func (l *LoginLimiter) wait(now time.Time, limits []Limit) time.Duration {
 	var wait time.Duration
 	for _, lim := range limits {
 		list := l.prune(lim.Key, now)
@@ -91,15 +117,7 @@ func (l *LoginLimiter) Try(limits ...Limit) (*Attempt, time.Duration) {
 			wait = max(wait, list[n].Add(limitDay).Sub(now))
 		}
 	}
-	if wait > 0 {
-		return nil, wait
-	}
-	a := &Attempt{l: l, at: now}
-	for _, lim := range limits {
-		l.hits[lim.Key] = append(l.hits[lim.Key], now)
-		a.keys = append(a.keys, lim.Key)
-	}
-	return a, 0
+	return wait
 }
 
 // Release takes the attempt back: it succeeded, or could not be judged.

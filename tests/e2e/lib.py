@@ -36,6 +36,7 @@ def reset():
         c.execute("DELETE FROM recovery_codes")
         c.execute("UPDATE feeds SET error_count = 0, last_error = '', next_fetch_at = 4102444800")
         c.execute("DELETE FROM sessions")
+        c.execute("DELETE FROM signin_events")
         c.execute("DELETE FROM filters")
         c.execute("UPDATE articles SET hidden_by = NULL, full_content = '', full_tried = 1, dup_of = NULL, words = 0, position = '', progress = 0, audio_url = '', audio_type = '', audio_duration = 0, snoozed_until = 0, published_orig = 0")
         c.execute("UPDATE users SET dedup = 1")

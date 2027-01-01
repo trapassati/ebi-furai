@@ -19,6 +19,7 @@ import { autoUpdateControls, updateDetails } from './update.js';
 import { failingCount, openFeedHealth } from './health.js';
 import { openFilters } from './filters.js';
 import { openSessions } from './security.js';
+import { newSignins, openSignins, signinsView } from './signins.js';
 import { showShortcuts } from '../shortcuts.js';
 import { isDesk } from '../desk.js';
 import { pageRow, rowButton, section } from './settings/parts.js';
@@ -63,6 +64,7 @@ export function openSettings(ctx) {
   });
 
   const failing = failingCount();
+  const signins = signinsView();
   const desktopKeys = window.matchMedia('(hover: hover) and (pointer: fine)').matches || navigator.keyboard;
 
   // The pages, in the order of the list; group puts them in the same box.
@@ -83,9 +85,13 @@ export function openSettings(ctx) {
       h('div', { class: 'group' },
         rowButton('o-key', 'sky', t('Change password'), changePassword),
         twoFactorRow(),
-        rowButton('o-device-phone-mobile', 'indigo', t('Connected devices'), openSessions)),
+        rowButton('o-device-phone-mobile', 'indigo', t('Connected devices'), openSessions),
+        rowButton('o-shield-check', 'rose', t('Sign-in attempts'), openSignins)),
       h('div', { class: 'group mt-6' },
         rowButton('o-arrow-right-start-on-rectangle', 'rose', t('Sign out'), logout, 'text-danger'))] },
+    // Only while there is something not seen yet; it is always in Account.
+    newSignins() ? { id: 'signins', group: 'signins', label: t('Sign-in attempts'), icon: 'o-shield-check', tone: 'rose', badge: String(newSignins()),
+      body: () => [signins.el], onShow: () => signins.show() } : null,
     // Stays until the server runs the new version.
     state.update ? { id: 'update', group: 'update', label: t('Update'), icon: 'o-sparkles', tone: 'aurora', detail: state.update.latest, badge: '1',
       body: () => [updateDetails(state.update)] } : null,
@@ -223,6 +229,7 @@ export function openSettings(ctx) {
       drop(0);
       trail = p.parent ? [p.parent, p] : [p];
       render(0);
+      if (p.onShow) p.onShow();
     };
     host = {
       push: (entry) => { trail.push(entry); render(); },
@@ -290,7 +297,11 @@ export function openSettings(ctx) {
         if (views.length === 2) gsap.fromTo(back, { opacity: 0, x: 12 }, { opacity: 1, x: 0, duration: 0.3, delay: 0.08 });
       } else under.classList.add('hidden');
     };
-    const open = (id) => { if (!busy) openView(byId[id]); };
+    const open = (id) => {
+      if (busy) return;
+      openView(byId[id]);
+      if (byId[id].onShow) byId[id].onShow();
+    };
     go = open;
     // close: back one level, from where a swipe left the page (0..1).
     const close = (from = 0) => {
@@ -381,8 +392,12 @@ export function openSettings(ctx) {
   const onResize = () => layout();
   window.addEventListener('resize', onResize);
   document.addEventListener('deskchange', onResize);
+  // Seen: the number goes away, the page stays until Settings is closed.
+  const onSignins = () => { if (!newSignins()) root.querySelectorAll('[data-page=signins] .settings-nav-badge').forEach((b) => b.remove()); };
+  document.addEventListener('signinstatus', onSignins);
   sheet.done.then(() => {
     window.removeEventListener('resize', onResize); document.removeEventListener('deskchange', onResize);
+    document.removeEventListener('signinstatus', onSignins);
     setPageHost(null);
     if (host) host.clear();
   });

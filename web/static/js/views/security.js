@@ -11,7 +11,7 @@ import { encode } from '../../vendor/uqr-0.1.3.js';
 // ---- connected devices ----
 
 // A readable name from the browser's user agent: "iPhone, Safari".
-function deviceName(ua) {
+export function deviceName(ua) {
   const u = ua || '';
   let device = t('Device');
   let kind = 'desktop';
@@ -40,7 +40,7 @@ function since(ts) {
   return ago.format(Math.round(s / 86400), 'day');
 }
 
-function sheetHeader(title, ref) {
+export function sheetHeader(title, ref) {
   return h('div', { class: 'flex items-center px-2 h-14 sticky top-0 bg-bg z-10' },
     h('div', { class: 'w-20' }),
     h('div', { class: 'flex-1 text-center sheet-title', text: title }),

@@ -8,6 +8,7 @@ import {
   actionSheet, clear, collapsingTitle, confirmDialog, feedIcon, formDialog, h, icon, openSheet, picker, promptDialog, showError, tile, toast,
 } from '../ui.js';
 import { openSettings } from './settings.js';
+import { newSignins } from './signins.js';
 import { openFeedHealth } from './health.js';
 import { openFeedSettings } from './feedsettings.js';
 import { saveDialog } from './saved.js';
@@ -65,15 +66,18 @@ export function mountSources(pane, context) {
   });
 }
 
-// The Settings button has a dot while a new version waits to be installed.
+// The Settings button has a dot while a new version waits to be installed
+// or somebody tried to sign in.
 function settingsButton() {
   const btn = h('button', { class: 'gbtn glass', onclick: () => openSettings(ctx) }, icon('o-cog-6-tooth'));
   const paint = () => {
-    btn.classList.toggle('has-update', Boolean(state.update));
-    btn.setAttribute('aria-label', state.update ? `${t('Settings')}, ${t('Update available')}` : t('Settings'));
+    const news = [state.update ? t('Update available') : '', newSignins() ? t('Sign-in attempts') : ''].filter(Boolean);
+    btn.classList.toggle('has-update', news.length > 0);
+    btn.setAttribute('aria-label', [t('Settings'), ...news].join(', '));
   };
   paint();
   document.addEventListener('updatestatus', paint);
+  document.addEventListener('signinstatus', paint);
   return btn;
 }
 

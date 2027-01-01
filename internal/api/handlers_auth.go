@@ -93,7 +93,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if user != nil {
 		uid, known = user.ID, user.Username
 	}
-	attempt := s.try(w, s.signInLimits(r, uid, req.Username)...)
+	limits := s.signInLimits(r, uid, req.Username)
+	attempt := s.try(w, limits...)
 	if attempt == nil {
 		return
 	}
@@ -105,6 +106,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	if !ok || user.Disabled {
 		s.logFailure(r, "password", known)
+		s.wrongPassword(r, uid, limits)
 		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}
@@ -118,7 +120,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if st.Enabled {
-		writeJSON(w, http.StatusOK, map[string]any{"totp_required": true, "ticket": s.tickets.put(user.ID)})
+		writeJSON(w, http.StatusOK, map[string]any{"totp_required": true, "ticket": s.newTicket(r, user.ID)})
 		return
 	}
 	s.startSession(w, r, user)
@@ -126,6 +128,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 
 // startSession signs the user in on this device.
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user *store.User) {
+	first := s.store.FirstSignIn(user.ID)
 	token := auth.RandomToken(32)
 	csrf := auth.RandomToken(24)
 	if err := s.store.CreateSession(auth.HashToken(token), user.ID, csrf, r.UserAgent(), s.clientIP(r), sessionTTL); err != nil {
@@ -133,7 +136,9 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, user *stor
 		return
 	}
 	s.setCookie(w, r, token)
-	s.rememberDevice(w, r, user.ID)
+	if id := s.rememberDevice(w, r, user.ID); id != "" {
+		s.newDevice(r, user.ID, id, first)
+	}
 	writeJSON(w, http.StatusOK, s.me(&store.Session{User: user, CSRF: csrf}))
 }
 
@@ -175,6 +180,7 @@ func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
+	s.tickets.forget(uid)
 	// Log out the other devices, keep the current session.
 	current, _ := r.Context().Value(ctxToken).(string)
 	s.store.DeleteUserSessions(uid, current)
@@ -277,6 +283,7 @@ func (s *Server) handleResetPassword(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
+	s.tickets.forget(id)
 	keep := ""
 	if id == userID(r) {
 		keep, _ = r.Context().Value(ctxToken).(string)
