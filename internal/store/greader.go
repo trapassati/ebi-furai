@@ -27,7 +27,8 @@ func (s *Store) APIFeeds(userID int64) ([]APIFeed, error) {
 	rows, err := s.DB.Query(`SELECT f.id, COALESCE(NULLIF(f.custom_title, ''), NULLIF(f.title, ''), f.url), f.url, f.site_url,
 		COALESCE(fo.name, '')
 		FROM feeds f LEFT JOIN folders fo ON fo.id = f.folder_id
-		WHERE f.user_id = ? ORDER BY COALESCE(fo.position, 0), lower(COALESCE(NULLIF(f.custom_title, ''), NULLIF(f.title, ''), f.url))`, userID)
+		WHERE f.user_id = ? ORDER BY COALESCE(fo.position, 0), f.position = 0, f.position,
+		lower(COALESCE(NULLIF(f.custom_title, ''), NULLIF(f.title, ''), f.url))`, userID)
 	if err != nil {
 		return nil, err
 	}

@@ -4,11 +4,23 @@ All notable changes are listed here. Versions follow [Semantic Versioning](https
 
 ## 1.27.0
 
+- **Reorder the feeds**: "Reorder feeds" in the menu of a folder, or of a feed, shows handles to drag them (or move
+  them with the arrow keys), one folder at a time. The order is kept on every device.
+- Until you reorder them the feeds stay in alphabetical order, and "Back to alphabetical order" returns to it. New
+  feeds go after the ones you have put in order.
+- **Encrypted copies on WebDAV**: Settings → Administration → Data and backups → "Encrypt the copies…". A secret
+  phrase, suggested by the app or your own, is then needed to open them. The copies already in the folder are replaced
+  with encrypted ones. Keep the phrase outside the server: without it nobody can open the copies.
+- "Restore from a file…" opens encrypted copies with their phrase. They are standard age files, so the `age` command
+  opens them too.
+- If you restore a backup from before the encryption was turned on, the copies stop and ask for the phrase instead of
+  going out readable.
 - **Releases are signed**. Before updating by itself, a Linux service checks that the new version was signed by the
   release process and is not an older one; otherwise it installs nothing and the app says so. This stops whoever
   replaces the published files, not whoever takes over the GitHub account.
 
-Nothing to do: this version arrives as usual, the check starts from the next one. With Docker nothing changes.
+Nothing to do. The encrypted copies are optional, and the backups on the server itself stay as they are. This version
+arrives as usual: the signature is checked from the next one on. With Docker nothing changes there.
 
 ## 1.26.0
 

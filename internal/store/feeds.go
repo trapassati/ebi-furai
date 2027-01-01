@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"database/sql"
 	"errors"
 	"slices"
@@ -31,6 +32,7 @@ type FeedInfo struct {
 	OpenWeb       bool   `json:"open_web"`            // open articles on the site
 	Instant       bool   `json:"instant"`             // new articles arrive through WebSub
 	HideShorts    bool   `json:"hide_shorts"`         // YouTube: Shorts are hidden
+	Position      int    `json:"position"`            // place chosen in its folder, 0 = none (after the others, by name)
 }
 
 type FolderInfo struct {
@@ -104,7 +106,7 @@ func (s *Store) Sources(userID, todayStart int64) (*Sources, error) {
 
 	rows, err = s.DB.Query(`SELECT id, folder_id, title, custom_title, url, site_url, icon IS NOT NULL,
 		error_count, last_error, last_fetched_at, last_ok_at, auth_user, full_text, open_web,
-		`+instantCol+`, hide_shorts FROM feeds WHERE user_id = ? AND kind = 'feed'`, userID)
+		`+instantCol+`, hide_shorts, position FROM feeds WHERE user_id = ? AND kind = 'feed'`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +116,7 @@ func (s *Store) Sources(userID, todayStart int64) (*Sources, error) {
 		f := &FeedInfo{}
 		var folder sql.NullInt64
 		if err := rows.Scan(&f.ID, &folder, &f.OriginalTitle, &f.CustomTitle, &f.URL, &f.SiteURL, &f.HasIcon,
-			&f.ErrorCount, &f.LastError, &f.LastFetchedAt, &f.LastOKAt, &f.AuthUser, &f.FullText, &f.OpenWeb, &f.Instant, &f.HideShorts); err != nil {
+			&f.ErrorCount, &f.LastError, &f.LastFetchedAt, &f.LastOKAt, &f.AuthUser, &f.FullText, &f.OpenWeb, &f.Instant, &f.HideShorts, &f.Position); err != nil {
 			return nil, err
 		}
 		if folder.Valid {
@@ -151,9 +153,16 @@ func displayTitle(custom, title, url string) string {
 	return url
 }
 
+// sortFeeds puts the feeds with a chosen place first, in that order, then
+// the others by name. Only the order among feeds of the same folder matters.
 func sortFeeds(list []*FeedInfo) {
 	slices.SortStableFunc(list, func(a, b *FeedInfo) int {
-		return strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
+		if (a.Position == 0) != (b.Position == 0) {
+			return cmp.Compare(b.Position, a.Position)
+		}
+		return cmp.Or(
+			cmp.Compare(a.Position, b.Position),
+			strings.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title)))
 	})
 }
 
@@ -244,9 +253,21 @@ func (s *Store) SetFolderOrder(userID int64, ids []int64) error {
 	return tx.Commit()
 }
 
-// DeleteFolder removes a folder; its feeds move to the root.
+// DeleteFolder removes a folder; its feeds move to the root, without the
+// place they had in the folder.
 func (s *Store) DeleteFolder(userID, id int64) error {
-	return execOne(s.DB, `DELETE FROM folders WHERE id = ? AND user_id = ?`, id, userID)
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE feeds SET position = 0 WHERE folder_id = ? AND user_id = ?`, id, userID); err != nil {
+		return err
+	}
+	if err := execOne(tx, `DELETE FROM folders WHERE id = ? AND user_id = ?`, id, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) FolderExists(userID, id int64) bool {
@@ -364,7 +385,30 @@ func (s *Store) SetFeedHideShorts(userID, id int64, on bool) error {
 	return err
 }
 
-// MoveFeed puts a feed in a folder (folderID 0 = root).
+// SetFeedOrder puts the feeds of a folder (0 = those outside any) in the
+// given order. Ids that are not in that folder are ignored; feeds left out
+// (added or moved there on another device in the meantime) come after the
+// listed ones. No ids: back to the alphabetical order.
+func (s *Store) SetFeedOrder(userID, folderID int64, ids []int64) error {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE feeds SET position = 0 WHERE user_id = ? AND COALESCE(folder_id, 0) = ?`, userID, folderID); err != nil {
+		return err
+	}
+	for i, id := range ids {
+		if _, err := tx.Exec(`UPDATE feeds SET position = ?
+			WHERE id = ? AND user_id = ? AND COALESCE(folder_id, 0) = ? AND kind = 'feed'`, i+1, id, userID, folderID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// MoveFeed puts a feed in a folder (folderID 0 = root). In another folder it
+// starts without a chosen place.
 func (s *Store) MoveFeed(userID, id, folderID int64) error {
 	var folder any
 	if folderID > 0 {
@@ -373,7 +417,8 @@ func (s *Store) MoveFeed(userID, id, folderID int64) error {
 		}
 		folder = folderID
 	}
-	return execOne(s.DB, `UPDATE feeds SET folder_id = ? WHERE id = ? AND user_id = ?`, folder, id, userID)
+	return execOne(s.DB, `UPDATE feeds SET folder_id = ?1,
+		position = CASE WHEN folder_id IS ?1 THEN position ELSE 0 END WHERE id = ?2 AND user_id = ?3`, folder, id, userID)
 }
 
 // SetFeedURL moves a feed to a new address (it moved, or the old one is
@@ -418,7 +463,8 @@ type ExportFeed struct {
 func (s *Store) ExportFeeds(userID int64) ([]ExportFeed, error) {
 	rows, err := s.DB.Query(`SELECT f.custom_title, f.title, f.url, f.site_url, COALESCE(d.name, '')
 		FROM feeds f LEFT JOIN folders d ON d.id = f.folder_id
-		WHERE f.user_id = ? AND f.kind = 'feed' ORDER BY COALESCE(d.position, 0), d.name, f.title COLLATE NOCASE`, userID)
+		WHERE f.user_id = ? AND f.kind = 'feed' ORDER BY COALESCE(d.position, 0), d.name, f.position = 0, f.position,
+		COALESCE(NULLIF(f.custom_title, ''), NULLIF(f.title, ''), f.url) COLLATE NOCASE`, userID)
 	if err != nil {
 		return nil, err
 	}
