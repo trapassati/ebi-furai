@@ -69,7 +69,7 @@ func TestVerify(t *testing.T) {
 }
 
 func TestReleaseKeys(t *testing.T) {
-	if _, err := ReleaseKeys(); err != nil {
-		t.Fatal(err)
+	if keys, err := ReleaseKeys(); err != nil || len(keys) == 0 {
+		t.Fatal(keys, err)
 	}
 }
