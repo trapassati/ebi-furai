@@ -41,7 +41,13 @@ The interface is in **English and Italian**, chosen from the device's language.
 
 - **Reading**: unread, today, starred and all articles; folders; full text of truncated articles with one tap
   (or always, per feed); reading time; pictures full screen with zoom; search across everything you have;
-  articles read aloud by the device's voice.
+  articles read aloud by the device's voice, one after the other if you like.
+- **Back where you left off**: a long article left halfway opens again at the same paragraph, on any of your devices;
+  the lists show how much of it was read.
+- **Podcasts**: episodes play in the article, with speed, skip and the controls on the lock screen. The place is kept
+  for every device, and the next episode can follow by itself.
+- **Remind me later**: put an article off until this evening, tomorrow, the weekend or a date of your choice. It
+  leaves the lists and comes back unread at the top, with a notification if they are on.
 - **YouTube channels as feeds**: paste the address of a channel, a handle (@name), a playlist or a video; new
   videos arrive within seconds, play in the app (from youtube-nocookie.com) and the Shorts
   can be hidden channel by channel.
@@ -51,14 +57,18 @@ The interface is in **English and Italian**, chosen from the device's language.
 - **Read later**: save any page from the browser (a bookmarklet) or from the iPhone's share button (a Shortcut);
   its text is kept in its own collection, offline too.
 - **Made for touch**: swipe to star or mark as read, pull to refresh, pull up at the end to mark all as read,
-  mark as read while scrolling, "mark the ones above / below as read", undo for every bulk action; soft sound effects if you like them.
+  mark as read while scrolling, "mark the ones above / below as read", undo for every
+  bulk action (the ✓ button counts down 5 seconds and takes it back); soft sound effects if you like them.
 - **Works offline**: the latest unread articles and the starred ones are kept on the device; what you do
   offline is sent when the connection comes back.
 - **Notifications and badge**: a summary of what's unread at the times you choose, with the count on the
-  app icon (iOS 16.4 and later, Android, desktop browsers).
-- **Tidy feeds**: keyword and phrase filters that hide or mark as read ("football", "deal of the day", "horoscope*"), duplicates merged
-  across feeds (a newspaper and Google News), ad filtering with EasyList, per-feed short names.
-- **Feed health**: feeds that stop working are listed with what the error means and what to do.
+  app icon (iOS 16.4 and later, Android, desktop browsers); an alert when a number of new articles you choose has piled
+  up; quiet hours.
+- **Tidy feeds**: keyword and phrase filters that hide or mark as read ("football", "deal of the day", "horoscope*"),
+  in the full text too; duplicates merged across feeds (a newspaper and Google News), ad filtering with EasyList,
+  per-feed short names, folders and feeds in the order you drag them into.
+- **Feed health**: feeds that stop working are listed with what the error means and what to do; statistics show
+  which feeds you read and which you never open.
 - **iPad, iPhone Duo and desktop layouts**: two or three columns, side-by-side pages on foldables. On a
   computer it works like a desktop app: commands at the top of each column, a compact list, menus where you
   click, tooltips with the keyboard shortcuts, columns you can resize, interface scale for large screens.
@@ -72,8 +82,11 @@ The interface is in **English and Italian**, chosen from the device's language.
 - **Safe by default**: argon2id passwords, CSRF tokens, sanitized HTML, a strict
   Content-Security-Policy, SSRF protection for every outgoing request, images proxied through the server.
 - **Automatic backups** of the database, daily, downloadable and restorable from the app, with copies on a WebDAV
-  server (Nextcloud, a NAS…) if you like. How long articles are kept is chosen in the app too, where the size of
-  the database is shown.
+  server (Nextcloud, a NAS…) if you like, encrypted with a secret phrase. How long articles are
+  kept is chosen in the app too, where the size of the database is shown.
+- **Easy to keep up to date**: the app tells administrators about a new version and what changed. As a Linux service
+  it installs it with a button, or by itself at night, after checking its signature, and goes back if it does not
+  start.
 
 ## Install
 
@@ -204,6 +217,7 @@ Content-Type: application/json
 
 The address can also be sent as a form field `url` or as plain text. A page that cannot be read is kept as a link.
 
+## Configuration
 
 Every setting is optional. With Docker they go in `.env`; with the service in
 `/etc/ebi-furai/ebi-furai.env` (then `sudo systemctl restart ebi-furai`).
