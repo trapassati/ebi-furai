@@ -20,8 +20,28 @@ env:
   TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
+  # Before anything is public: the key in the secret must be one the program
+  # trusts (internal/update/release-keys.txt).
+  key:
+    name: Signing key
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the key
+        env:
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::The secret RELEASE_SIGNING_KEY is missing."; exit 1; }
+          umask 077
+          printf '%s\n' "$KEY" | tr -d '\r' > "$RUNNER_TEMP/key"
+          public=$(ssh-keygen -y -P "" -f "$RUNNER_TEMP/key" | cut -d' ' -f1,2)
+          rm -f "$RUNNER_TEMP/key"
+          [ -n "$public" ] && grep -qF "$public" internal/update/release-keys.txt ||
+            { echo "::error::RELEASE_SIGNING_KEY is not one of the keys in internal/update/release-keys.txt."; exit 1; }
+
   binaries:
     name: Binaries
+    needs: key
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -54,6 +74,7 @@ jobs:
 
   image:
     name: Docker image
+    needs: key
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -116,6 +137,19 @@ jobs:
           Docker: \`docker compose pull && docker compose up -d\` with the [compose.yaml](https://github.com/${{ github.repository }}/blob/main/compose.yaml) (image \`ghcr.io/${{ github.repository }}:${TAG#v}\`).
           Linux service: \`curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/scripts/install.sh | sudo sh\`
           EOF
+      - name: Sign
+        env:
+          KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$KEY" | tr -d '\r' > "$RUNNER_TEMP/key"
+          ssh-keygen -Y sign -f "$RUNNER_TEMP/key" -n ebi-furai-release dist/checksums.txt
+          rm -f "$RUNNER_TEMP/key"
+          chmod 644 dist/checksums.txt.sig
+          # The program about to be published must accept it.
+          mkdir "$RUNNER_TEMP/check"
+          tar -xzf dist/ebi-furai_linux_amd64.tar.gz -C "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check/ebi-furai" verify-release dist/checksums.txt dist/checksums.txt.sig
       - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}

@@ -55,10 +55,12 @@ func main() {
 		err = healthcheck()
 	case "backup":
 		err = runBackup(os.Args[2:])
+	case "verify-release": // used by scripts/install.sh
+		err = verifyRelease(os.Args[2:])
 	case "reset-2fa":
 		err = reset2FA(os.Args[2:])
 	default:
-		err = errors.New("unknown command: use serve, version, healthcheck, backup [file] or reset-2fa <user>")
+		err = errors.New("unknown command: use serve, version, healthcheck, backup [file], verify-release <file> <signature> or reset-2fa <user>")
 	}
 	if err != nil {
 		slog.Error("fatal", "err", err)

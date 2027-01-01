@@ -3,14 +3,15 @@
 # systemd, as root. It installs Ebi Furai on this machine and overwrites what
 # is there: only for a throwaway machine (the CI, a container).
 #
-#   sudo I_KNOW=1 tests/service/run.sh BINARY-1.1.0 BINARY-1.2.0
+#   sudo I_KNOW=1 tests/service/run.sh BINARY-1.1.0 BINARY-1.2.0 KEY
 #
 # The binaries are builds of this code with those versions
-# (-ldflags "-X main.version=1.1.0").
+# (-ldflags "-X main.version=1.1.0") that trust KEY: its public half is in
+# internal/update/release-keys.txt when they are built.
 set -euo pipefail
 [[ "${I_KNOW:-}" == 1 ]] || { echo "This overwrites the installation on this machine: set I_KNOW=1."; exit 1; }
 root="$(cd "$(dirname "$0")/../.." && pwd)"
-bin1=$(realpath "$1") bin2=$(realpath "$2")
+bin1=$(realpath "$1") bin2=$(realpath "$2") key=$(realpath "$3")
 work=$(mktemp -d)
 chmod 755 "$work"
 case "$(uname -m)" in x86_64) arch=amd64 ;; *) arch=arm64 ;; esac
@@ -18,6 +19,10 @@ file="ebi-furai_linux_$arch.tar.gz"
 app=http://127.0.0.1:9099
 result=/var/lib/ebi-furai-update/result.json
 
+sign() { # KEY
+  rm -f "$work/www/checksums.txt.sig"
+  ssh-keygen -q -Y sign -f "$1" -n ebi-furai-release "$work/www/checksums.txt"
+}
 # release VERSION BINARY publishes a release on the local web server.
 release() {
   rm -rf "$work/pkg"; mkdir -p "$work/pkg/licenses" "$work/www"
@@ -25,6 +30,7 @@ release() {
   (cd "$root" && cp LICENSE NOTICE README.md CHANGELOG.md .env.example packaging/* scripts/install.sh "$work/pkg/")
   tar -C "$work/pkg" -czf "$work/www/$file" .
   (cd "$work/www" && sha256sum "$file" >checksums.txt)
+  sign "$key"
   echo "{\"tag_name\":\"v$1\",\"body\":\"- News\"}" >"$work/www/latest.json"
 }
 fail() { echo "FAILED: $*"; journalctl -u ebi-furai -u ebi-furai-update --no-pager -n 60; cat "$result" 2>/dev/null; exit 1; }
@@ -104,6 +110,31 @@ wait_result failed
 grep -q '"step":"checksum"' "$result" || fail result
 [[ "$(systemctl show -p MainPID --value ebi-furai)" == "$pid" ]] || fail "restarted for nothing"
 ok "refused, without touching the server"
+
+refused() { # STEP WHAT
+  pid=$(systemctl show -p MainPID --value ebi-furai)
+  rm -f "$result"
+  sleep 1
+  runuser -u ebi-furai -- touch /run/ebi-furai/update-request
+  wait_result failed
+  grep -q "\"step\":\"$1\"" "$result" || fail "$2: wrong step"
+  [[ "$(systemctl show -p MainPID --value ebi-furai)" == "$pid" && "$(ebi-furai version)" == 1.2.0 ]] || fail "$2: installed"
+  ok "$2: refused"
+}
+echo "- signatures"
+release 1.3.0 "$work/broken"
+ssh-keygen -q -t ed25519 -N "" -f "$work/other-key"
+sign "$work/other-key"
+refused signature "signed with another key"
+if sh <"$root/scripts/install.sh"; then fail "another key, by hand: installed"; fi
+ok "signed with another key, by hand: refused"
+rm "$work/www/checksums.txt.sig"
+refused signature "not signed"
+release 1.3.0 "$work/broken"
+echo >>"$work/www/checksums.txt"
+refused signature "changed after the signature"
+release 1.1.0 "$bin1"
+refused older "an older version, signed"
 
 echo "- update by hand, with updates from the app turned off"
 systemctl disable --quiet --now ebi-furai-update.path

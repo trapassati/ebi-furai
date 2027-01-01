@@ -7,6 +7,9 @@
 # An update keeps the previous program and a copy of the database until the
 # new version answers; if it doesn't, both are put back.
 #
+# The installed program checks the signature of the new one (from 1.27.0 on).
+# ALLOW_UNSIGNED=1 skips that, for who runs this by hand.
+#
 # Updates asked from the app run this same script, from the copy in
 # /usr/local/lib/ebi-furai (ebi-furai-update.service, with --from-app).
 #
@@ -123,6 +126,18 @@ fetch() { if command -v curl >/dev/null; then curl -fsSL "$1" -o "$2"; else wget
 echo "Downloading $file ($VERSION)…"
 fetch "$base/$file" "$tmp/$file"
 fetch "$base/checksums.txt" "$tmp/checksums.txt"
+
+# The program already here knows the keys of the releases: whoever replaces
+# the files on GitHub cannot replace that one. A first installation has
+# nothing to check with, nor do the programs before 1.27.0.
+step=signature
+if [ -z "$from_app" ] && [ "${ALLOW_UNSIGNED:-}" = 1 ]; then
+  echo "Signature not checked (ALLOW_UNSIGNED=1)."
+elif [ -n "$from_app" ] || { [ -x "$BIN" ] && "$BIN" verify-release >/dev/null 2>&1; }; then
+  fetch "$base/checksums.txt.sig" "$tmp/checksums.txt.sig" || { echo "This version is not signed: not installed." >&2; exit 1; }
+  "$BIN" verify-release "$tmp/checksums.txt" "$tmp/checksums.txt.sig" || { echo "The signature is not valid: not installed." >&2; exit 1; }
+  echo "Signature verified."
+fi
 step=checksum
 (cd "$tmp" && grep " $file\$" checksums.txt | sha256sum -c -)
 mkdir "$tmp/new"
@@ -136,6 +151,13 @@ if [ -n "$from_app" ] && [ -n "$new" ] && [ "$new" = "$old" ]; then
   failed=
   result ok
   exit 0
+fi
+
+# An old version is signed too, but may have known flaws.
+if [ -n "$from_app" ] && [ -n "$old" ] && [ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -n 1)" != "$new" ]; then
+  step=older
+  echo "Ebi Furai $new is older than $old: not installed." >&2
+  exit 1
 fi
 
 step=install

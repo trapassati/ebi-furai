@@ -227,6 +227,13 @@ def update_from_the_app(browser):
     check(pg.locator(".settings-sheet .update-failed").count() == 1, "and stays written in its page")
     pg.click(".settings-sheet button:has-text('Aggiorna ora')")
     pg.wait_for_selector(".update-overlay")
+    st["self"]["result"] = {"status": "failed", "step": "signature", "version": "", "from": "1.1.0", "at": 1700000100}
+    pg.wait_for_selector(".update-overlay button")
+    check("non è firmata" in pg.inner_text(".update-overlay"), "a version without a valid signature is told")
+    pg.click(".update-overlay button")
+    pg.wait_for_timeout(500)
+    pg.click(".settings-sheet button:has-text('Aggiorna ora')")
+    pg.wait_for_selector(".update-overlay")
     st.update({"available": False, "update": {"current": "9.0.0", "latest": "9.0.0", "install": "service"}})
     st["self"]["result"] = {"status": "ok", "step": "start", "version": "9.0.0", "from": "1.1.0", "at": 1700000100}
     pg.wait_for_selector(".update-overlay", state="detached")

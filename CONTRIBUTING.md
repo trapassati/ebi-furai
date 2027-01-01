@@ -51,6 +51,19 @@ tests/e2e/run.sh test_reading.py     # one file
 The interface tests start a server on a temporary database with fake articles and drive Chromium as an iPhone,
 an iPad, an iPhone Duo and a desktop. They never fetch real feeds.
 
+## Releases
+
+`.github/workflows/release.yml` builds, signs and publishes. It needs the secret `RELEASE_SIGNING_KEY`, the private
+half of a key listed in `internal/update/release-keys.txt`:
+
+```sh
+ssh-keygen -t ed25519 -N "" -C "Ebi Furai releases" -f ebi-furai-release
+```
+
+GitHub never shows a secret again: keep a copy of the private key in a password manager. If it is lost, servers refuse
+the releases signed with a new one until they are updated by hand with `ALLOW_UNSIGNED=1`. To change key, publish one
+release that lists both public keys, signed with the old one.
+
 ## Translations
 
 The code is written in English. The Italian lives in `web/static/js/i18n-it.js` (interface) and

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"github.com/trapassati/ebi-furai/internal/config"
 	"github.com/trapassati/ebi-furai/internal/db"
 	"github.com/trapassati/ebi-furai/internal/store"
+	"github.com/trapassati/ebi-furai/internal/update"
 )
 
 // healthcheck is used by the Docker HEALTHCHECK (the image has no curl) and
@@ -103,4 +105,29 @@ func reset2FA(args []string) error {
 	}
 	fmt.Printf("two-step verification turned off for %s\n", args[0])
 	return nil
+}
+
+// verifyRelease checks the signature of a new version: the program already
+// installed decides whether to trust the next one. Without arguments it lists
+// the keys it trusts.
+func verifyRelease(args []string) error {
+	if len(args) == 0 {
+		keys, err := update.ReleaseKeys()
+		for _, k := range keys {
+			fmt.Println(k)
+		}
+		return err
+	}
+	if len(args) != 2 {
+		return errors.New("use: verify-release <file> <signature>")
+	}
+	message, err := os.ReadFile(args[0])
+	if err != nil {
+		return err
+	}
+	signature, err := os.ReadFile(args[1])
+	if err != nil {
+		return err
+	}
+	return update.VerifyRelease(message, signature)
 }

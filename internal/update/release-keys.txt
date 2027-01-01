@@ -1,0 +1,3 @@
+# The public keys that sign the releases, one per line, in the format of
+# ssh-keygen. A program installs by itself only what one of these has signed.
+# To change key, publish one release that lists both, signed with the old one.

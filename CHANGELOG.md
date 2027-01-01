@@ -2,6 +2,14 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.27.0
+
+- **Releases are signed**. Before updating by itself, a Linux service checks that the new version was signed by the
+  release process and is not an older one; otherwise it installs nothing and the app says so. This stops whoever
+  replaces the published files, not whoever takes over the GitHub account.
+
+Nothing to do: this version arrives as usual, the check starts from the next one. With Docker nothing changes.
+
 ## 1.26.0
 
 - **Stronger protection against password guessing**. Attempts were already limited, but many requests sent at the

@@ -301,13 +301,20 @@ Where Ebi Furai runs as a Linux service, administrators can install a new versio
 night. It is off until you turn it on. If the service was installed before 1.25.0, run the install command once more
 to get this.
 
-The new version is downloaded and its checksum checked; then the server stops for a few seconds, the program and the
-database are set aside, and the new version starts. If it does not answer, the previous program and database are put
-back, and that version is not tried again at night. `journalctl -u ebi-furai-update` tells what happened.
+The new version is downloaded, and its signature and checksum are checked; then the server stops for a few seconds, the
+program and the database are set aside, and the new version starts. If it does not answer, the previous program and
+database are put back, and that version is not tried again at night. `journalctl -u ebi-furai-update` tells what happened.
 
 The server itself still has no rights over its program: it only leaves an empty file, and a separate systemd unit
-(`ebi-furai-update.path`) then runs the installer, which always takes the latest release from this repository. The
-checksum protects from damaged downloads, but it is published next to the program: it is not a signature. To rule out
+(`ebi-furai-update.path`) then runs the installer, which always takes the latest release from this repository.
+
+Releases are signed from 1.27.0 on. The program already installed holds the public key and refuses a new version that is
+not signed, was changed after the signature, or is older. The key that signs is kept by GitHub and used by the release
+workflow: this stops whoever replaces the published files, not whoever takes over the GitHub account or the repository.
+The first installation and the Docker images are not covered: they trust GitHub. To install by hand without the check,
+add `ALLOW_UNSIGNED=1` after `sudo` in the install command.
+
+To rule out
 updates from the app altogether: `sudo systemctl disable --now ebi-furai-update.path`.
 
 With Docker the app cannot replace its own container: use the command above.
