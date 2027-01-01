@@ -58,6 +58,7 @@ type Server struct {
 	ads        *adblock.Manager
 	adOn       *atomic.Bool
 	backups    *backup.Manager // nil when BACKUPS=false
+	cryptMu    sync.Mutex      // guards changes of the copies' phrase
 	undo       undoStore
 	tickets    ticketStore     // logins waiting for the two-step code
 	apiTouched apiTouch        // when app passwords were last marked as used
@@ -211,6 +212,9 @@ func (s *Server) Routes() http.Handler {
 				r.Delete("/backups/webdav", s.handleDeleteWebDAV)
 				r.Post("/backups/webdav/test", s.handleTestWebDAV)
 				r.Post("/backups/webdav/sync", s.handleSyncWebDAV)
+				r.Put("/backups/webdav/encryption", s.handleEncryptCopies)
+				r.Post("/backups/webdav/encryption/phrase", s.handleShowPhrase)
+				r.Post("/backups/webdav/encryption/stop", s.handleStopEncrypting)
 			})
 		})
 		r.NotFound(func(w http.ResponseWriter, _ *http.Request) {

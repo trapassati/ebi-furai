@@ -24,6 +24,8 @@ type aboutModule struct {
 var moduleLicenses = map[string]string{
 	"codeberg.org/readeck/go-readability/v2": "MIT",
 	"github.com/go-chi/chi/v5":               "MIT",
+	"filippo.io/age":                         "BSD-3-Clause",
+	"filippo.io/hpke":                        "BSD-3-Clause",
 	"github.com/microcosm-cc/bluemonday":     "BSD-3-Clause",
 	"github.com/mmcdole/gofeed":              "MIT",
 	"github.com/mmcdole/goxpp":               "MIT",

@@ -2,6 +2,18 @@
 
 All notable changes are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+- **Encrypted copies on WebDAV**: Settings → Administration → Data and backups → "Encrypt the copies…". A secret
+  phrase, suggested by the app or your own, is then needed to open them. The copies already in the folder are replaced
+  with encrypted ones. Keep the phrase outside the server: without it nobody can open the copies.
+- "Restore from a file…" opens encrypted copies with their phrase. They are standard age files, so the `age` command
+  opens them too.
+- If you restore a backup from before the encryption was turned on, the copies stop and ask for the phrase instead of
+  going out readable.
+
+Optional, nothing to set up. The backups on the server itself stay as they are.
+
 ## 1.26.0
 
 - **Stronger protection against password guessing**. Attempts were already limited, but many requests sent at the
